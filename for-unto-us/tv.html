@@ -745,11 +745,13 @@ addEventListener('resize', fit); fit();
 
 <script>
 // The opening video (config.js openingVideo): a file in media/ or a YouTube link, started by a click or the O key so
-// the browser allows sound. Until one is set, a placeholder shows where it will go.
+// the browser allows sound. Until one is set, or while its file is missing, a placeholder shows where it will go.
 (function () {
   const layer = document.getElementById('opening'), frame = document.getElementById('opening-frame');
   const src = String((window.FOR_UNTO_US_CONFIG || {}).openingVideo || '').trim();
   const yt = /(?:youtube\.com\/(?:watch\?(?:.*&)?v=|embed\/|shorts\/|live\/)|youtu\.be\/)([\w-]{6,})/.exec(src);
+  const placeholder = () => { frame.innerHTML = '<div class="tv-opening-empty"><span class="label label--gilt">Opening video</span>' +
+    '<p>The video that opens the party will play here.</p></div>'; };
   function open() {
     frame.textContent = '';
     if (yt) {
@@ -762,12 +764,12 @@ addEventListener('resize', fit); fit();
       v.src = /^(https?:)?\/\//.test(src) ? src : ForUntoUsAsset(src);
       v.playsInline = true; v.setAttribute('aria-label', 'Opening video');
       v.addEventListener('ended', close);
+      v.addEventListener('error', placeholder);          // the file isn't there (yet)
       frame.appendChild(v);
       const p = v.play();
       if (p && p.catch) p.catch(() => { v.muted = true; v.play().catch(() => {}); });
     } else {
-      frame.innerHTML = '<div class="tv-opening-empty"><span class="label label--gilt">Opening video</span>' +
-        '<p>The video that opens the party will play here.</p></div>';
+      placeholder();
     }
     layer.hidden = false;
     requestAnimationFrame(() => layer.classList.add('is-on'));
