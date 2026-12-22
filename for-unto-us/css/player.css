@@ -380,7 +380,6 @@ body.is-paused { overflow: hidden; }                            /* nothing scrol
 .game-layer.is-on .game-layer-h { color: var(--gilt); }
 .game-layer-count { margin-top: 24px; font: 300 140px/1 var(--sans); font-feature-settings: 'tnum'; color: var(--gilt); }
 .game-layer-count:empty { display: none; }
-.game-layer-close { margin-top: 48px; min-width: 160px; }
 body.is-game { overflow: hidden; }
 @media (prefers-reduced-motion: reduce) { .game-layer { animation: none; } }
 .game-bar.is-on { background: #211a10; border-bottom-color: var(--gilt); }

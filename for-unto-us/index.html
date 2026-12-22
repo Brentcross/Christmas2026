@@ -26,7 +26,6 @@ document.write('<link rel="icon" type="image/svg+xml" href="' + ForUntoUsAsset('
     <p class="label label--gilt">Minute to Win It</p>
     <h2 class="game-layer-h" id="game-layer-h"></h2>
     <p class="game-layer-count" id="game-layer-count" role="timer"></p>
-    <button class="btn btn--secondary game-layer-close" type="button" id="game-layer-close">Close</button>
   </div>
 </div>
 <div class="paused-layer" id="paused-bar" role="alertdialog" aria-modal="true" aria-labelledby="paused-h" aria-describedby="paused-text" hidden>
@@ -921,11 +920,11 @@ document.write('<link rel="icon" type="image/svg+xml" href="' + ForUntoUsAsset('
 
   // Minute to Win It: the MC announced someone's game. A bar at the top counts down; the hunt keeps going. A phone that
   // can buzz does so when a game is announced and again when it starts.
-  // For the last 10 seconds and while the game is happening, it fills the screen (Close puts it back to the bar).
+  // For the last 10 seconds and while the game is happening, it fills the screen and can't be closed: when the game
+  // starts the MC's console pauses the hunt, so everyone joins in until the MC ends the game.
   const gameBar = document.getElementById('game-bar'), gameLayer = document.getElementById('game-layer');
   const setText = (id, txt) => { const e = document.getElementById(id); if (e.textContent !== txt) e.textContent = txt; };
-  let gameSeen = '', gameClosed = '';
-  document.getElementById('game-layer-close').addEventListener('click', () => { gameClosed = gameSeen; showGame(); });
+  let gameSeen = '';
   function showGame() {
     const g = S && S.tree && typeof S.game === 'function' ? S.game(S.tree) : null;
     gameBar.hidden = !g;
@@ -947,7 +946,7 @@ document.write('<link rel="icon" type="image/svg+xml" href="' + ForUntoUsAsset('
       }
       gameSeen = seen;
     }
-    const layerOn = full && gameClosed !== seen;
+    const layerOn = full;
     if (gameLayer.hidden === layerOn) {
       gameLayer.hidden = !layerOn;
       document.body.classList.toggle('is-game', layerOn);
