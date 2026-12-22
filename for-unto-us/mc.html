@@ -181,6 +181,7 @@ document.write('<link rel="icon" type="image/svg+xml" href="' + ForUntoUsAsset('
       '<div class="mc-band" id="band" role="region" aria-label="The hunt is paused" hidden></div>' +
       '<div class="mc-stack" id="stack">' +
         '<section class="panel" id="sec-hunt" aria-labelledby="hunt-h"></section>' +
+        '<section class="panel" id="sec-plan" aria-labelledby="plan-h"></section>' +
         '<section class="panel" id="sec-games" aria-labelledby="games-h"></section>' +
         '<section class="panel" id="sec-clues" aria-labelledby="clues-h"></section>' +
         '<section class="panel" id="sec-players" aria-labelledby="players-h"></section>' +
@@ -244,8 +245,8 @@ document.write('<link rel="icon" type="image/svg+xml" href="' + ForUntoUsAsset('
   }
   function arrange(started) {
     // Before the start the roster matters most; once running, the clue controls do.
-    const want = started ? ['sec-hunt', 'sec-games', 'sec-clues', 'sec-players', 'sec-screens', 'sec-over']
-      : ['sec-hunt', 'sec-games', 'sec-players', 'sec-clues', 'sec-screens', 'sec-over'];
+    const want = started ? ['sec-hunt', 'sec-plan', 'sec-games', 'sec-clues', 'sec-players', 'sec-screens', 'sec-over']
+      : ['sec-hunt', 'sec-plan', 'sec-games', 'sec-players', 'sec-clues', 'sec-screens', 'sec-over'];
     const stack = $('stack');
     if ([...stack.children].map(e => e.id).join() !== want.join()) want.forEach(id => stack.appendChild($(id)));
   }
@@ -260,10 +261,11 @@ document.write('<link rel="icon" type="image/svg+xml" href="' + ForUntoUsAsset('
       paint('band', ''); $('band').hidden = true;
       paint('sec-hunt', '<h2 class="panel-title" id="hunt-h">The hunt</h2><p class="mc-ready">Connecting to the game…</p>');
       paint('sec-screens', screensHtml());
-      for (const id of ['sec-games', 'sec-clues', 'sec-players', 'sec-over']) $(id).hidden = true;
+      for (const id of ['sec-plan', 'sec-games', 'sec-clues', 'sec-players', 'sec-over']) $(id).hidden = true;
       return;
     }
     for (const id of ['sec-games', 'sec-clues', 'sec-players', 'sec-over']) $(id).hidden = false;
+    $('sec-plan').hidden = !SCHEDULE.length;
     if (ui.pinMsg && ui.pinMsg.until < now) ui.pinMsg = null;
     if (ui.pinFor && !S.player(t, ui.pinFor)) { ui.pinFor = null; ui.pinDraft = ''; }
     const m = model(t, now);
@@ -279,6 +281,7 @@ document.write('<link rel="icon" type="image/svg+xml" href="' + ForUntoUsAsset('
     const band = bandHtml(m);
     paint('band', band); $('band').hidden = !band;
     paint('sec-hunt', !m.started ? readyHtml(m) : m.ended ? endedHtml(m) : runningHtml(m));
+    paint('sec-plan', planHtml(m));
     paint('sec-games', gamesHtml(m));
     paint('sec-clues', cluesHtml(m));
     paint('sec-players', playersHtml(m));
@@ -318,6 +321,54 @@ document.write('<link rel="icon" type="image/svg+xml" href="' + ForUntoUsAsset('
       '" id="timer" role="timer" aria-label="' + label + '"></span>';
   }
 
+  // ----- Tonight's schedule -----
+  // The plan from config.js, moved by however late (or early) the MC pressed Start compared with the planned time of
+  // the item marked start: true. Before the start it shows the planned times.
+  const SCHEDULE = ((window.FOR_UNTO_US_CONFIG || {}).schedule || []).filter(x => x && x.at && x.what);
+  const hm = s => { const [h, mi] = String(s).split(':').map(Number); return h * 60 + (mi || 0); };
+  const dayStart = at => { const d = new Date(at); d.setHours(0, 0, 0, 0); return d.getTime(); };
+  function planTimes(m) {
+    const anchor = SCHEDULE.find(x => x.start) || SCHEDULE[0];
+    const st = m.started && m.meta.startedAt;
+    const base = dayStart(st || m.now);
+    const shift = st ? st - (base + hm(anchor.at) * 60000) : 0;
+    return { anchor, shift, st, rows: SCHEDULE.map((x, i) => {
+      const from = base + hm(x.at) * 60000 + shift;
+      const to = base + hm(x.end || (SCHEDULE[i + 1] || x).at) * 60000 + shift;
+      return { x, from, to: Math.max(to, from) };
+    }) };
+  }
+  function planHtml(m) {
+    if (!SCHEDULE.length) return '';
+    const p = planTimes(m), mins = Math.round(Math.abs(p.shift) / 60000), g = S.game(m.t, m.now);
+    let note;
+    if (!p.st) note = 'Planned times. When you press Start the hunt (that’s “' + esc(p.anchor.what) + '” at ' + esc(timeOfDay(dayStart(m.now) + hm(p.anchor.at) * 60000)) + '), every time moves to match.';
+    else if (!mins) note = 'Started on time at ' + esc(timeOfDay(p.st)) + '.';
+    else note = 'Started at ' + esc(timeOfDay(p.st)) + ', ' + plural(mins, 'minute', 'minutes') + (p.shift > 0 ? ' late' : ' early') + ': every time is moved ' + plural(mins, 'minute', 'minutes') + (p.shift > 0 ? ' later.' : ' earlier.');
+    const next = p.st ? p.rows.find(r => r.from > m.now) : null;
+    const rows = p.rows.map(r => {
+      const now = p.st && r.from <= m.now && m.now < r.to, past = p.st && r.to <= m.now;
+      let tag = '';
+      if (now) tag = '<span class="mc-plan-tag is-now">Now · ' + dur(r.to - m.now) + ' left</span>';
+      else if (r === next) tag = '<span class="mc-plan-tag">Next · in ' + dur(r.from - m.now) + '</span>';
+      let btn = '';
+      if (r.x.lead && !past) {
+        const live = g && g.host === r.x.lead && g.title === r.x.what;
+        const ahead = r.from - m.now;
+        btn = live ? '<span class="mc-plan-tag is-now">On the TV and phones</span>'
+          : '<button class="btn btn--secondary btn--sm" type="button" data-act="plan-game" data-i="' + SCHEDULE.indexOf(r.x) + '" data-key="plan:' + SCHEDULE.indexOf(r.x) + '">' +
+            (p.st && ahead > 30000 ? 'Count down to ' + esc(timeOfDay(r.from)) : 'Start it now') + '</button>';
+      }
+      return '<li class="mc-plan-row' + (now ? ' is-now' : past ? ' is-past' : '') + '">' +
+        '<span class="mc-plan-time">' + esc(timeOfDay(r.from)) + '–' + esc(timeOfDay(r.to)) + '</span>' +
+        '<span class="mc-plan-what">' + esc(r.x.what) + (r.x.lead ? '<span class="mc-plan-lead">Led by ' + esc(r.x.lead) + '</span>' : '') + (r.x.start ? '<span class="mc-plan-lead">You press Start the hunt here</span>' : '') + '</span>' +
+        '<span class="mc-plan-side">' + tag + btn + '</span></li>';
+    }).join('');
+    return '<div class="panel-head"><h2 class="panel-title" id="plan-h">Tonight’s schedule</h2></div>' +
+      '<p class="mc-note mc-plan-note">' + note + '</p>' +
+      '<ol class="mc-plan">' + rows + '</ol>';
+  }
+
   // ----- Minute to Win It games -----
   // An announcement on the TV and every phone ("Next game starts in 4:59 · Adam is leading it", then "Everyone, it’s game time!"). It never
   // freezes the hunt: Pause the hunt does that.
@@ -334,7 +385,7 @@ document.write('<link rel="icon" type="image/svg+xml" href="' + ForUntoUsAsset('
     gamePaused = key;
     S.pause().then(() => announce('The hunt is paused for the game led by ' + g.host + '.'), problem);
   }
-  const gameLine = g => (g.on ? 'Game time, led by ' + g.host : 'Next game, led by ' + g.host + ', starts in ' + clock(g.left + 999));
+  const gameLine = g => (g.on ? 'Game time' : 'Next game starts in ' + clock(g.left + 999)) + ': ' + (g.title ? g.title + ', ' : '') + 'led by ' + g.host;
   function gamesHtml(m) {
     const g = S.game(m.t, m.now);
     let now = '';
@@ -861,6 +912,18 @@ document.write('<link rel="icon" type="image/svg+xml" href="' + ForUntoUsAsset('
         ui.focusNext = 'game-clear';
         await S.announceGame(host, min * 60000);
         announce('Game led by ' + host + (min ? ' starts in ' + min + ' minute' + (min > 1 ? 's' : '') : ' is on now') + ' on the TV and phones.');
+        render();
+        return;
+      }
+      case 'plan-game': {
+        const x = SCHEDULE[+el.dataset.i];
+        if (!x || !x.lead) return;
+        const r = planTimes(model(S.tree, Date.now())).rows[+el.dataset.i];
+        const ahead = S.started(S.tree) ? Math.max(0, r.from - Date.now()) : 0;
+        const delay = ahead > 30000 ? ahead : 0;
+        ui.focusNext = 'game-clear';
+        await S.announceGame(x.lead, delay, x.what);
+        announce(x.what + ', led by ' + x.lead + (delay ? ', starts at ' + timeOfDay(r.from) : ', is on now') + ' on the TV and phones.');
         render();
         return;
       }

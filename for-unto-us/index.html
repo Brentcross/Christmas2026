@@ -933,7 +933,7 @@ document.write('<link rel="icon" type="image/svg+xml" href="' + ForUntoUsAsset('
     const secs = Math.ceil(g.left / 1000);
     const count = Math.floor(secs / 60) + ':' + String(secs % 60).padStart(2, '0');
     // Everyone plays every game; the host only leads it.
-    const lead = g.host + (g.on ? ' is leading this game.' : ' is leading it.');
+    const lead = (g.title ? g.title + ' \u00b7 ' : '') + g.host + (g.on ? ' is leading this game.' : ' is leading it.');
     setText('game-line', g.on ? 'Everyone, it\u2019s game time!' : 'Next game starts in');
     setText('game-lead', lead);
     setText('game-count', g.on ? '' : count);
