@@ -323,7 +323,7 @@ document.write('<link rel="icon" type="image/svg+xml" href="' + ForUntoUsAsset('
   const GAME_HOSTS = ((window.FOR_UNTO_US_CONFIG || {}).gameHosts || []).map(String).filter(Boolean);
   const GAME_MINUTES = [0, 2, 5, 10];
   const possessive = name => name + (/s$/i.test(name) ? '’' : '’s');
-  const gameLine = g => possessive(g.host) + ' game ' + (g.on ? 'is on now' : 'starts in ' + clock(g.left + 999));
+  const gameLine = g => possessive(g.host) + ' game ' + (g.on ? 'is happening now' : 'starts in ' + clock(g.left + 999));
   function gamesHtml(m) {
     const g = S.game(m.t, m.now);
     let now = '';
@@ -848,7 +848,7 @@ document.write('<link rel="icon" type="image/svg+xml" href="' + ForUntoUsAsset('
         const host = el.dataset.host, min = +el.dataset.min || 0;
         ui.focusNext = 'game-clear';
         await S.announceGame(host, min * 60000);
-        announce(possessive(host) + ' game ' + (min ? 'starts in ' + min + ' minute' + (min > 1 ? 's' : '') : 'is on now') + ' on the TV and phones.');
+        announce(possessive(host) + ' game ' + (min ? 'starts in ' + min + ' minute' + (min > 1 ? 's' : '') : 'is happening now') + ' on the TV and phones.');
         render();
         return;
       }
