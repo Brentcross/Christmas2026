@@ -376,7 +376,7 @@ body.is-paused { overflow: hidden; }                            /* nothing scrol
   background: #0b0a09; animation: paused-in var(--fade) both; }
 .game-layer[hidden] { display: none; }
 .game-layer-in { width: 100%; max-width: 420px; display: flex; flex-direction: column; align-items: center; }
-.game-layer-h { margin-top: 18px; font: 500 46px/1.05 var(--serif); letter-spacing: -.005em; color: var(--ink); text-wrap: balance; }
+.game-layer-h { margin-top: 18px; font: 500 42px/1.05 var(--serif); letter-spacing: -.005em; color: var(--ink); text-wrap: balance; }
 .game-layer.is-on .game-layer-h { color: var(--gilt); }
 .game-layer-count { margin-top: 24px; font: 300 140px/1 var(--sans); font-feature-settings: 'tnum'; color: var(--gilt); }
 .game-layer-count:empty { display: none; }
@@ -392,3 +392,5 @@ body.is-game { overflow: hidden; }
 .game-bar:not([hidden]) ~ #app .cover::after { height: 90px; }
 .game-bar:not([hidden]) ~ #app .cover .wordmark { top: 20px; }
 .game-bar:not([hidden]) ~ #app > .earned:first-child, .game-bar:not([hidden]) ~ #app > .finale:first-child { margin-top: 32px; }
+.game-bar-lead { margin-top: 6px; font: 500 14px/18px var(--sans); color: var(--ink-2); }
+.game-layer-lead { margin-top: 28px; font: 400 20px/1.4 var(--sans); color: var(--ink-2); }
