@@ -267,6 +267,7 @@ document.write('<link rel="icon" type="image/svg+xml" href="' + ForUntoUsAsset('
     if (ui.pinMsg && ui.pinMsg.until < now) ui.pinMsg = null;
     if (ui.pinFor && !S.player(t, ui.pinFor)) { ui.pinFor = null; ui.pinDraft = ''; }
     const m = model(t, now);
+    gamePause(m);
     // A confirmation for a state that has changed meanwhile (from another console, say) has nothing left to confirm.
     if (ui.ctl && !(ui.ctl === 'pause' ? m.started && !m.paused && !m.ended : ui.ctl === 'resume' ? m.paused
       : ui.ctl === 'end' ? m.started && !m.ended : m.ended)) ui.ctl = null;
@@ -323,6 +324,17 @@ document.write('<link rel="icon" type="image/svg+xml" href="' + ForUntoUsAsset('
   const GAME_HOSTS = ((window.FOR_UNTO_US_CONFIG || {}).gameHosts || []).map(String).filter(Boolean);
   const GAME_MINUTES = [0, 2, 5, 10];
   const possessive = name => name + (/s$/i.test(name) ? '’' : '’s');
+  // When a game starts, the hunt pauses on every phone (a real pause, as Pause the hunt), once per game: if the MC
+  // resumes by hand during the game, it stays resumed. "Game over" clears the game and resumes the hunt.
+  let gamePaused = '';
+  function gamePause(m) {
+    const g = S.game(m.t, m.now);
+    if (!g || !g.on || !m.started || m.paused || m.ended) return;
+    const key = g.host + '|' + g.startsAt;
+    if (gamePaused === key) return;
+    gamePaused = key;
+    S.pause().then(() => announce('The hunt is paused for ' + possessive(g.host) + ' game.'), problem);
+  }
   const gameLine = g => possessive(g.host) + ' game ' + (g.on ? 'is happening now' : 'starts in ' + clock(g.left + 999));
   function gamesHtml(m) {
     const g = S.game(m.t, m.now);
@@ -333,7 +345,8 @@ document.write('<link rel="icon" type="image/svg+xml" href="' + ForUntoUsAsset('
           '<p class="mc-game-line" id="game-line" data-on="' + (g.on ? 1 : 0) + '">' + esc(gameLine(g)) + '</p></div>' +
         '<div class="mc-buttons">' +
           (g.on ? '' : '<button class="btn btn--secondary btn--sm" type="button" data-act="game" data-host="' + esc(g.host) + '" data-min="0" data-key="game-now">Start it now</button>') +
-          '<button class="btn btn--quiet btn--sm" type="button" data-act="game-clear" data-key="game-clear">' + (g.on ? 'Game over: clear it' : 'Cancel') + '</button>' +
+          (g.on ? '<button class="btn btn--primary btn--sm" type="button" data-act="game-clear" data-key="game-clear">' + PLAY_ICON + 'Game over: resume the hunt</button>'
+            : '<button class="btn btn--quiet btn--sm" type="button" data-act="game-clear" data-key="game-clear">Cancel</button>') +
         '</div></div>';
     }
     const rows = GAME_HOSTS.map(h => '<div class="mc-game-row"><span class="mc-game-host">' + esc(possessive(h)) + ' game</span>' +
@@ -344,7 +357,7 @@ document.write('<link rel="icon" type="image/svg+xml" href="' + ForUntoUsAsset('
     return '<div class="panel-head"><h2 class="panel-title" id="games-h">Minute to Win It</h2></div>' +
       now +
       (rows ? '<div class="mc-game-rows">' + rows + '</div>' : '<p class="mc-note">Add names to gameHosts in config.js to get a button row for each.</p>') +
-      '<p class="mc-note">Puts a countdown on the TV and every phone. The hunt and its clock keep going; to freeze the phones, use Pause the hunt.</p>';
+      '<p class="mc-note">Puts a countdown on the TV and every phone. When the game starts, the hunt pauses everywhere (phones locked, clock stopped) until you press Game over: resume the hunt.</p>';
   }
 
   // ----- Pause, end and the reveal -----
@@ -852,11 +865,14 @@ document.write('<link rel="icon" type="image/svg+xml" href="' + ForUntoUsAsset('
         render();
         return;
       }
-      case 'game-clear':
+      case 'game-clear': {
+        const g = S.game(t), wasOn = !!(g && g.on);
         await S.clearGame();
-        announce('The game announcement is off the TV and phones.');
+        if (wasOn && S.isPaused(S.tree)) { await S.resume(); ui.focusNext = 'ctl:pause'; }
+        announce(wasOn ? 'Game over. The hunt is running again.' : 'The game announcement is off the TV and phones.');
         render();
         return;
+      }
       case 'do-pause':
         ui.ctl = null; ui.focusNext = 'ctl:resume';
         await S.pause();
