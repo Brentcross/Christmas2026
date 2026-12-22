@@ -31,7 +31,6 @@
         <div>
           <h2>Scan to join</h2>
           <p>Sign up on your own or as a team. Your first clue appears on your phone when the MC starts the hunt.</p>
-          <p class="url js-url"></p>
           <div class="tv-video-btns">
             <button type="button" class="tv-howto-btn" data-opening>&#9654;&#xFE0E; Opening video <span>(press O)</span></button>
             <button type="button" class="tv-howto-btn" data-howto>&#9654;&#xFE0E; Watch how to play <span>(press H)</span></button>
@@ -246,7 +245,6 @@ addEventListener('resize', fit); fit();
   const JOIN = joinAddress();
   const JOIN_QR = qrSvg(JOIN);
   document.querySelectorAll('.js-qr').forEach(el => { el.innerHTML = JOIN_QR; });
-  document.querySelectorAll('.js-url').forEach(el => { el.textContent = JOIN.replace(/^https?:\/\//, '').replace(/\/$/, ''); });
   document.querySelectorAll('.js-title').forEach(el => { el.textContent = H.title || 'For Unto Us'; });
   document.querySelectorAll('.js-sub').forEach(el => { el.textContent = H.subtitle || 'A Christmas hunt through ' + REF; });
   document.title = (H.title || 'For Unto Us') + ' · TV';
