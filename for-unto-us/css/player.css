@@ -360,3 +360,20 @@ body.is-paused { overflow: hidden; }                            /* nothing scrol
 .ended-verse .scriptures { margin-top: 0; }
 .ended-gifts { margin: 36px var(--gutter) 0; }
 .section--ended + .wall { margin-top: 12px; }
+
+/* ---------- Minute to Win It: a bar at the top while the MC has a game announced (the hunt keeps going) ---------- */
+.game-bar { position: sticky; top: 0; z-index: 10; padding: calc(env(safe-area-inset-top) + 10px) 16px 10px; text-align: center;
+  background: #17130f; border-bottom: 1px solid var(--gilt-deep); }
+.game-bar[hidden] { display: none; }
+.game-bar .label { font-size: 11px; line-height: 14px; }
+.game-bar-line { margin-top: 2px; font: 500 20px/1.2 var(--serif); font-feature-settings: 'tnum'; color: var(--ink); }
+.game-bar.is-on { background: #211a10; border-bottom-color: var(--gilt); }
+.game-bar.is-on .game-bar-line { color: var(--gilt); }
+.game-bar:not([hidden]) ~ #app .appbar { min-height: 56px; padding-top: 0; }
+.game-bar:not([hidden]) ~ #app .plate { padding-top: 0; }
+.game-bar:not([hidden]) ~ #app .plate--portrait { padding-top: 28px; }
+.game-bar:not([hidden]) ~ #app .cover { height: 196px; }
+.game-bar:not([hidden]) ~ #app .cover--bare { height: 60px; }
+.game-bar:not([hidden]) ~ #app .cover::after { height: 90px; }
+.game-bar:not([hidden]) ~ #app .cover .wordmark { top: 20px; }
+.game-bar:not([hidden]) ~ #app > .earned:first-child, .game-bar:not([hidden]) ~ #app > .finale:first-child { margin-top: 32px; }
