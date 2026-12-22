@@ -305,3 +305,23 @@
 .mc-game-host { font: 500 20px/1.2 var(--serif); color: var(--ink); }
 .mc-game-btns { display: flex; flex-wrap: wrap; gap: 8px; }
 #sec-games > .mc-note { margin-top: 12px; max-width: 70ch; }
+
+/* ---------- Tonight's schedule: the plan, moved to match when the MC pressed Start ---------- */
+.mc-plan-note { max-width: 70ch; }
+.mc-plan { margin-top: 14px; list-style: none; padding: 0; border-top: 1px solid var(--rule); }
+.mc-plan-row { display: grid; grid-template-columns: 150px minmax(0, 1fr) auto; align-items: center; gap: 6px 20px;
+  padding: 11px 0; border-bottom: 1px solid var(--rule); }
+.mc-plan-time { font: 500 15px/20px var(--sans); font-feature-settings: 'tnum'; color: var(--ink-2); white-space: nowrap; }
+.mc-plan-what { font: 500 19px/1.25 var(--serif); color: var(--ink); }
+.mc-plan-lead { display: block; margin-top: 2px; font: 400 13.5px/18px var(--sans); color: var(--ink-3); }
+.mc-plan-side { display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: 8px 12px; }
+.mc-plan-tag { font: 600 12px/16px var(--sans); letter-spacing: .08em; text-transform: uppercase; color: var(--ink-3); white-space: nowrap; }
+.mc-plan-tag.is-now { color: var(--gilt); }
+.mc-plan-row.is-now { margin: 0 -12px; padding-left: 12px; padding-right: 12px; background: rgba(210,178,116,.07);
+  border-left: 2px solid var(--gilt); }
+.mc-plan-row.is-now .mc-plan-time { color: var(--gilt); }
+.mc-plan-row.is-past .mc-plan-time, .mc-plan-row.is-past .mc-plan-what { color: var(--ink-3); }
+@media (max-width: 600px) {
+  .mc-plan-row { grid-template-columns: minmax(0, 1fr); }
+  .mc-plan-side { justify-content: flex-start; }
+}

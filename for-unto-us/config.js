@@ -14,4 +14,21 @@ window.FOR_UNTO_US_CONFIG = {
   firebaseUrl: 'https://christmas-party-66352-default-rtdb.firebaseio.com',
   gameId: 'for-unto-us-2026',
   gameHosts: ['Adam', 'Brent', 'Ryan', 'Mom'],
+  // The evening's plan, shown in the MC console. Times are the plan (24-hour clock). The one marked start: true is the
+  // moment the MC presses Start the hunt: press Start at 4:06 instead of 4:05 and every time moves 1 minute later.
+  // lead: who leads a Minute to Win It game (its row gets a button that counts down to it on the TV and phones).
+  schedule: [
+    { at: '15:45', end: '16:05', what: 'Gathering activity' },
+    { at: '16:05', end: '16:20', what: 'Introduce the theme', start: true },
+    { at: '16:20', end: '16:35', what: 'Riddle clues 1 and 2' },
+    { at: '16:35', end: '16:50', what: 'Thread Cheerios on a string', lead: 'Ryan' },
+    { at: '17:00', end: '17:15', what: 'Riddle clues 3 and 4' },
+    { at: '17:15', end: '17:25', what: 'Rock Paper Scissors', lead: 'Adam' },
+    { at: '17:25', end: '17:45', what: 'Refreshments' },
+    { at: '17:45', end: '18:00', what: 'Riddle clues 5 and 6' },
+    { at: '18:00', end: '18:10', what: 'Bottle flipping', lead: 'Brent' },
+    { at: '18:10', end: '18:25', what: 'Riddle clues 7, 8 and 9' },
+    { at: '18:25', end: '18:35', what: 'Chair counting game', lead: 'Mom' },
+    { at: '18:35', end: '18:55', what: 'Christmas caroling (Bob and Linda)' },
+  ],
 };
