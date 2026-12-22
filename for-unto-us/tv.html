@@ -32,7 +32,10 @@
           <h2>Scan to join</h2>
           <p>Sign up on your own or as a team. Your first clue appears on your phone when the MC starts the hunt.</p>
           <p class="url js-url"></p>
-          <button type="button" class="tv-howto-btn" data-howto>&#9654;&#xFE0E; Watch how to play <span>(press H)</span></button>
+          <div class="tv-video-btns">
+            <button type="button" class="tv-howto-btn" data-opening>&#9654;&#xFE0E; Opening video <span>(press O)</span></button>
+            <button type="button" class="tv-howto-btn" data-howto>&#9654;&#xFE0E; Watch how to play <span>(press H)</span></button>
+          </div>
         </div>
       </div>
       <section class="tv-waiting-roster" id="w-roster" aria-live="polite"></section>
@@ -732,6 +735,53 @@ addEventListener('resize', fit); fit();
   setInterval(tick, 1000);
   // Fonts change line lengths: measure again once they are in.
   if (document.fonts && document.fonts.ready) document.fonts.ready.then(() => { for (const k in last) delete last[k]; openSig = null; render(); });
+})();
+</script>
+<!-- The opening video: the O key or its button on the join screen plays it; Escape or the end closes it. -->
+<div class="tv-howto tv-opening" id="opening" hidden>
+  <div class="tv-opening-frame" id="opening-frame"></div>
+  <p class="tv-howto-hint">Press Esc to close</p>
+</div>
+
+<script>
+// The opening video (config.js openingVideo): a file in media/ or a YouTube link, started by a click or the O key so
+// the browser allows sound. Until one is set, a placeholder shows where it will go.
+(function () {
+  const layer = document.getElementById('opening'), frame = document.getElementById('opening-frame');
+  const src = String((window.FOR_UNTO_US_CONFIG || {}).openingVideo || '').trim();
+  const yt = /(?:youtube\.com\/(?:watch\?(?:.*&)?v=|embed\/|shorts\/|live\/)|youtu\.be\/)([\w-]{6,})/.exec(src);
+  function open() {
+    frame.textContent = '';
+    if (yt) {
+      const f = document.createElement('iframe');
+      f.src = 'https://www.youtube-nocookie.com/embed/' + yt[1] + '?autoplay=1&rel=0&playsinline=1';
+      f.allow = 'autoplay; encrypted-media; fullscreen'; f.allowFullscreen = true; f.title = 'Opening video';
+      frame.appendChild(f);
+    } else if (src) {
+      const v = document.createElement('video');
+      v.src = /^(https?:)?\/\//.test(src) ? src : ForUntoUsAsset(src);
+      v.playsInline = true; v.setAttribute('aria-label', 'Opening video');
+      v.addEventListener('ended', close);
+      frame.appendChild(v);
+      const p = v.play();
+      if (p && p.catch) p.catch(() => { v.muted = true; v.play().catch(() => {}); });
+    } else {
+      frame.innerHTML = '<div class="tv-opening-empty"><span class="label label--gilt">Opening video</span>' +
+        '<p>The video that opens the party will play here.</p></div>';
+    }
+    layer.hidden = false;
+    requestAnimationFrame(() => layer.classList.add('is-on'));
+  }
+  function close() {
+    layer.classList.remove('is-on');
+    setTimeout(() => { if (!layer.classList.contains('is-on')) { layer.hidden = true; frame.textContent = ''; } }, 500);
+  }
+  document.addEventListener('click', ev => { if (ev.target.closest('[data-opening]')) open(); });
+  addEventListener('keydown', ev => {
+    if (ev.target && /^(INPUT|TEXTAREA)$/.test(ev.target.tagName)) return;
+    if ((ev.key === 'o' || ev.key === 'O') && layer.hidden) { ev.preventDefault(); open(); }
+    else if (ev.key === 'Escape' && !layer.hidden) { ev.preventDefault(); close(); }
+  });
 })();
 </script>
 <script>
