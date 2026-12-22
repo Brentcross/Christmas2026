@@ -334,3 +334,12 @@ html.tv-page, html.tv-page body { height: 100%; margin: 0; overflow: hidden; bac
 .tv-game.is-full .tv-game-count { font-size: 320px; }
 .tv-game.is-live .tv-game-count { display: none; }
 .tv-game.is-live .tv-game-title { color: var(--gilt); }
+
+/* ---------- The opening video (config.js openingVideo), full screen like How to Play ---------- */
+.tv-video-btns { display: flex; flex-wrap: wrap; gap: 0 16px; }
+.tv-opening-frame, .tv-opening-frame iframe, .tv-opening-frame video { width: 100vw; height: 100vh; border: 0; background: #000; }
+.tv-opening-frame video { object-fit: contain; }
+.tv-opening-empty { height: 100vh; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2vh;
+  text-align: center; border: 2px dashed var(--rule-strong); box-sizing: border-box; }
+.tv-opening-empty .label { font-size: 1.2vw; }
+.tv-opening-empty p { margin: 0; font: 500 3.4vw/1.2 var(--serif); color: var(--ink-2); }

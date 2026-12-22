@@ -13,7 +13,11 @@
 window.FOR_UNTO_US_CONFIG = {
   firebaseUrl: 'https://christmas-party-66352-default-rtdb.firebaseio.com',
   gameId: 'for-unto-us-2026',
-  gameHosts: ['Adam', 'Brent', 'Ryan', 'Mom'],
+  gameHosts: ['Ryan', 'Adam', 'Brent', 'Mom'],
+  // openingVideo: the video that opens the party, played full screen from the TV's home screen (its button, or the
+  // O key). Either a file in for-unto-us/media (for example 'media/opening.mp4') or a YouTube link. Empty, or a file
+  // that isn't there yet: the TV shows a placeholder where the video will go.
+  openingVideo: 'https://www.youtube.com/watch?v=fBB39PFaQXU',
   // The evening's plan, shown in the MC console. Times are the plan (24-hour clock). The one marked start: true is the
   // moment the MC presses Start the hunt: press Start at 4:06 instead of 4:05 and every time moves 1 minute later.
   // lead: who leads a Minute to Win It game (its row gets a button that counts down to it on the TV and phones).
