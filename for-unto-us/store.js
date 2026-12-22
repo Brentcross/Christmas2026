@@ -15,6 +15,8 @@
 //     reveal      { at }  once the MC has revealed the results on the TV (only after the end; pressed again: a new at)
 //     game        { host, at, delay, title }  a Minute to Win It game the MC announced, led by host (title: the game's name,
 //                 optional): it starts delay ms after at
+//     gameLog     { <host key>: { host, at, delay } }  each host's latest game (kept after Game over; a countdown that was
+//                 cancelled before it started is taken out), so the MC's schedule can follow when the games really happened
 //                 (delay 0: on now). Only a countdown on the TV and phones: the hunt goes on (absent otherwise)
 //   }
 //   players: { <id>: { name, team, members[], pinHash, createdAt,
@@ -659,6 +661,16 @@
     return { host: String(g.host), title: g.title ? String(g.title) : '', at, startsAt, left: Math.max(0, startsAt - now), on: now >= startsAt };
   }
 
+  // When each host's latest game started (or starts, while it counts down): { <host>: ms }.
+  function gameLog(t) {
+    const out = {}, log = metaOf(t).gameLog || {};
+    for (const k of Object.keys(log)) {
+      const e = log[k];
+      if (e && e.host && e.at) out[String(e.host)] = +e.at + Math.max(0, +e.delay || 0);
+    }
+    return out;
+  }
+
   // ----- MC releases -----
   const RELEASE_KINDS = ['hint1', 'hint2', 'kids', 'open'];
   const releaseKey = n => 'c' + n;
@@ -840,7 +852,7 @@
     const there = await fresh('players');
     const all = there === undefined ? (tree.players || {}) : (there || {});
     const upd = { 'meta/startedAt': null, 'meta/startKey': null, 'meta/release': null,
-      'meta/paused': null, 'meta/pausedTotal': null, 'meta/ended': null, 'meta/reveal': null };
+      'meta/paused': null, 'meta/pausedTotal': null, 'meta/ended': null, 'meta/reveal': null, 'meta/game': null, 'meta/gameLog': null };
     for (const id of Object.keys(all)) {
       if (!isPlayer(all[id])) { upd['players/' + id] = null; continue; }
       for (const k of ['found', 'solved', 'gifts', 'giftsAt', 'lastAt', 'clueAt', 'foundAt', 'finishedAt']) upd['players/' + id + '/' + k] = null;
@@ -910,10 +922,17 @@
     if (!loaded) return NOT_LOADED();
     const g = { host: String(host).trim(), at: SERVER_TIME, delay: Math.max(0, Math.round(+delayMs || 0)) };
     if (title) g.title = String(title).trim();
-    return write('set', 'meta/game', g, once());
+    return write('update', 'meta', { game: g, ['gameLog/' + logKey(g.host)]: { host: g.host, at: SERVER_TIME, delay: g.delay } }, once());
   };
   // MC: take the game announcement off the TV and phones.
-  const clearGame = () => (loaded ? write('set', 'meta/game', null, once()) : NOT_LOADED());
+  // A countdown cancelled before its game started comes out of gameLog too (it never happened).
+  const logKey = host => 'h_' + String(host).trim().replace(/[.#$\[\]\/\s]/g, '_');
+  function clearGame() {
+    if (!loaded) return NOT_LOADED();
+    const g = game(tree), upd = { game: null };
+    if (g && !g.on) upd['gameLog/' + logKey(g.host)] = null;
+    return write('update', 'meta', upd, once());
+  }
   // MC: take the reveal off the TV again (back to "The hunt has ended").
   const unreveal = () => mcMeta(g => (metaOf(g).reveal ? { body: { reveal: null } } : { skip: true }));
 
@@ -940,7 +959,7 @@
     meta: metaOf, started, startKey, players, player, ghostIds, progress, clueSince, cardStatus,
     standings, place, finishers, latestWrite, allGifts,
     RELEASE_KINDS, releaseKey, releaseFor, releases, openedClues, lastReleaseAt,
-    isPaused, pausedAt, isEnded, revealAt, elapsed, finalStandings, game,
+    isPaused, pausedAt, isEnded, revealAt, elapsed, finalStandings, game, gameLog,
     // writing
     addPlayer, checkPin, setPin, removePlayer, findCard, solveCard, setGifts, addGift,
     startHunt, release, releaseFromHunt, unrelease, clearProgress, removeGhosts, newGame,

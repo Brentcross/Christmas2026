@@ -322,47 +322,57 @@ document.write('<link rel="icon" type="image/svg+xml" href="' + ForUntoUsAsset('
   }
 
   // ----- Tonight's schedule -----
-  // The plan from config.js, moved by however late (or early) the MC pressed Start compared with the planned time of
-  // the item marked start: true. Before the start it shows the planned times.
+  // A guide only: it never starts, pauses or announces anything. It shows the plan from config.js, moved to follow
+  // what really happened: Start the hunt is the item marked start: true, and each game's real start (from the
+  // Minute to Win It panel) is its row. Every row after one of those moves by as much as that one was late or early.
   const SCHEDULE = ((window.FOR_UNTO_US_CONFIG || {}).schedule || []).filter(x => x && x.at && x.what);
   const hm = s => { const [h, mi] = String(s).split(':').map(Number); return h * 60 + (mi || 0); };
   const dayStart = at => { const d = new Date(at); d.setHours(0, 0, 0, 0); return d.getTime(); };
+  const gameTitle = host => { const x = SCHEDULE.find(r => r.lead === host); return x ? x.what : ''; };
   function planTimes(m) {
-    const anchor = SCHEDULE.find(x => x.start) || SCHEDULE[0];
-    const st = m.started && m.meta.startedAt;
-    const base = dayStart(st || m.now);
-    const shift = st ? st - (base + hm(anchor.at) * 60000) : 0;
-    return { anchor, shift, st, rows: SCHEDULE.map((x, i) => {
-      const from = base + hm(x.at) * 60000 + shift;
-      const to = base + hm(x.end || (SCHEDULE[i + 1] || x).at) * 60000 + shift;
-      return { x, from, to: Math.max(to, from) };
-    }) };
+    const st = m.started && m.meta.startedAt, log = S.gameLog(m.t);
+    const marks = [];                                   // what really happened: { i, at, what }
+    const ai = Math.max(0, SCHEDULE.findIndex(x => x.start));
+    if (st) marks.push({ i: ai, at: st, what: 'Start' });
+    SCHEDULE.forEach((x, i) => { if (x.lead && log[x.lead]) marks.push({ i, at: log[x.lead], what: x.lead + '’s game' }); });
+    marks.sort((a, b) => a.i - b.i);
+    const base = dayStart(marks.length ? marks[0].at : m.now);
+    const planned = i => base + hm(SCHEDULE[i].at) * 60000;
+    for (const k of marks) k.shift = k.at - planned(k.i);
+    const rows = SCHEDULE.map((x, i) => {
+      let mk = null;
+      for (const k of marks) if (k.i <= i) mk = k;
+      const shift = mk ? mk.shift : 0;
+      const from = planned(i) + shift;
+      const end = x.end ? hm(x.end) : (SCHEDULE[i + 1] ? hm(SCHEDULE[i + 1].at) : hm(x.at));
+      return { x, i, from, to: Math.max(from, base + end * 60000 + shift), real: marks.find(k => k.i === i) || null };
+    });
+    return { marks, rows, base };
   }
+  const late = ms => { const n = Math.round(Math.abs(ms) / 60000); return n ? plural(n, 'minute', 'minutes') + (ms > 0 ? ' late' : ' early') : 'on time'; };
   function planHtml(m) {
     if (!SCHEDULE.length) return '';
-    const p = planTimes(m), mins = Math.round(Math.abs(p.shift) / 60000), g = S.game(m.t, m.now);
-    let note;
-    if (!p.st) note = 'Planned times. When you press Start the hunt (that’s “' + esc(p.anchor.what) + '” at ' + esc(timeOfDay(dayStart(m.now) + hm(p.anchor.at) * 60000)) + '), every time moves to match.';
-    else if (!mins) note = 'Started on time at ' + esc(timeOfDay(p.st)) + '.';
-    else note = 'Started at ' + esc(timeOfDay(p.st)) + ', ' + plural(mins, 'minute', 'minutes') + (p.shift > 0 ? ' late' : ' early') + ': every time is moved ' + plural(mins, 'minute', 'minutes') + (p.shift > 0 ? ' later.' : ' earlier.');
-    const next = p.st ? p.rows.find(r => r.from > m.now) : null;
+    const p = planTimes(m), g = S.game(m.t, m.now);
+    const anchor = SCHEDULE.find(x => x.start) || SCHEDULE[0];
+    const note = !p.marks.length
+      ? 'A guide only: it doesn’t start, pause or announce anything. These are the planned times. When you press Start the hunt (“' + esc(anchor.what) + '”, ' + esc(timeOfDay(dayStart(m.now) + hm(anchor.at) * 60000)) + ') or start a game in Minute to Win It, the times after it move to match.'
+      : 'A guide only. Moved to match: ' + p.marks.map(k => esc(k.what) + ' at ' + esc(timeOfDay(k.at)) + ' (' + late(k.shift) + ')').join(', ') + '.';
+    const live = p.marks.length > 0;
+    const next = live ? p.rows.find(r => r.from > m.now) : null;
     const rows = p.rows.map(r => {
-      const now = p.st && r.from <= m.now && m.now < r.to, past = p.st && r.to <= m.now;
+      const now = live && r.from <= m.now && m.now < r.to, past = live && r.to <= m.now;
       let tag = '';
-      if (now) tag = '<span class="mc-plan-tag is-now">Now · ' + dur(r.to - m.now) + ' left</span>';
+      if (g && r.x.lead === g.host) tag = '<span class="mc-plan-tag is-now">' + (g.on ? 'Game time' : 'Counting down') + '</span>';
+      else if (now) tag = '<span class="mc-plan-tag is-now">Now · ' + dur(r.to - m.now) + ' left</span>';
       else if (r === next) tag = '<span class="mc-plan-tag">Next · in ' + dur(r.from - m.now) + '</span>';
-      let btn = '';
-      if (r.x.lead && !past) {
-        const live = g && g.host === r.x.lead && g.title === r.x.what;
-        const ahead = r.from - m.now;
-        btn = live ? '<span class="mc-plan-tag is-now">On the TV and phones</span>'
-          : '<button class="btn btn--secondary btn--sm" type="button" data-act="plan-game" data-i="' + SCHEDULE.indexOf(r.x) + '" data-key="plan:' + SCHEDULE.indexOf(r.x) + '">' +
-            (p.st && ahead > 30000 ? 'Count down to ' + esc(timeOfDay(r.from)) : 'Start it now') + '</button>';
-      }
+      const sub = [];
+      if (r.x.lead) sub.push('Led by ' + esc(r.x.lead));
+      if (r.x.start) sub.push('Start the hunt here');
+      if (r.real && r.x.lead) sub.push((r.real.at > m.now ? 'Starts ' : 'Started ') + esc(timeOfDay(r.real.at)));
       return '<li class="mc-plan-row' + (now ? ' is-now' : past ? ' is-past' : '') + '">' +
         '<span class="mc-plan-time">' + esc(timeOfDay(r.from)) + '–' + esc(timeOfDay(r.to)) + '</span>' +
-        '<span class="mc-plan-what">' + esc(r.x.what) + (r.x.lead ? '<span class="mc-plan-lead">Led by ' + esc(r.x.lead) + '</span>' : '') + (r.x.start ? '<span class="mc-plan-lead">You press Start the hunt here</span>' : '') + '</span>' +
-        '<span class="mc-plan-side">' + tag + btn + '</span></li>';
+        '<span class="mc-plan-what">' + esc(r.x.what) + (sub.length ? '<span class="mc-plan-lead">' + sub.join(' · ') + '</span>' : '') + '</span>' +
+        '<span class="mc-plan-side">' + tag + '</span></li>';
     }).join('');
     return '<div class="panel-head"><h2 class="panel-title" id="plan-h">Tonight’s schedule</h2></div>' +
       '<p class="mc-note mc-plan-note">' + note + '</p>' +
@@ -399,7 +409,7 @@ document.write('<link rel="icon" type="image/svg+xml" href="' + ForUntoUsAsset('
             : '<button class="btn btn--quiet btn--sm" type="button" data-act="game-clear" data-key="game-clear">Cancel</button>') +
         '</div></div>';
     }
-    const rows = GAME_HOSTS.map(h => '<div class="mc-game-row"><span class="mc-game-host">Led by ' + esc(h) + '</span>' +
+    const rows = GAME_HOSTS.map(h => '<div class="mc-game-row"><span class="mc-game-host">' + (gameTitle(h) ? esc(gameTitle(h)) + '<span class="mc-plan-lead">Led by ' + esc(h) + '</span>' : 'Led by ' + esc(h)) + '</span>' +
       '<div class="mc-game-btns">' + GAME_MINUTES.map(min =>
         '<button class="btn btn--secondary btn--sm" type="button" data-act="game" data-host="' + esc(h) + '" data-min="' + min + '" data-key="game:' + esc(h) + ':' + min + '">' +
           (min ? 'In ' + min + ' min' : 'Now') + '</button>').join('') +
@@ -910,20 +920,8 @@ document.write('<link rel="icon" type="image/svg+xml" href="' + ForUntoUsAsset('
       case 'game': {
         const host = el.dataset.host, min = +el.dataset.min || 0;
         ui.focusNext = 'game-clear';
-        await S.announceGame(host, min * 60000);
+        await S.announceGame(host, min * 60000, gameTitle(host));
         announce('Game led by ' + host + (min ? ' starts in ' + min + ' minute' + (min > 1 ? 's' : '') : ' is on now') + ' on the TV and phones.');
-        render();
-        return;
-      }
-      case 'plan-game': {
-        const x = SCHEDULE[+el.dataset.i];
-        if (!x || !x.lead) return;
-        const r = planTimes(model(S.tree, Date.now())).rows[+el.dataset.i];
-        const ahead = S.started(S.tree) ? Math.max(0, r.from - Date.now()) : 0;
-        const delay = ahead > 30000 ? ahead : 0;
-        ui.focusNext = 'game-clear';
-        await S.announceGame(x.lead, delay, x.what);
-        announce(x.what + ', led by ' + x.lead + (delay ? ', starts at ' + timeOfDay(r.from) : ', is on now') + ' on the TV and phones.');
         render();
         return;
       }

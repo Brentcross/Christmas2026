@@ -13,7 +13,7 @@
 window.FOR_UNTO_US_CONFIG = {
   firebaseUrl: 'https://christmas-party-66352-default-rtdb.firebaseio.com',
   gameId: 'for-unto-us-2026',
-  gameHosts: ['Adam', 'Brent', 'Ryan', 'Mom'],
+  gameHosts: ['Ryan', 'Adam', 'Brent', 'Mom'],
   // The evening's plan, shown in the MC console. Times are the plan (24-hour clock). The one marked start: true is the
   // moment the MC presses Start the hunt: press Start at 4:06 instead of 4:05 and every time moves 1 minute later.
   // lead: who leads a Minute to Win It game (its row gets a button that counts down to it on the TV and phones).
