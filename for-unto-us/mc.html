@@ -319,11 +319,10 @@ document.write('<link rel="icon" type="image/svg+xml" href="' + ForUntoUsAsset('
   }
 
   // ----- Minute to Win It games -----
-  // An announcement on the TV and every phone ("Adam’s game starts in 4:59", then "Adam’s game is on now"). It never
+  // An announcement on the TV and every phone ("Next game starts in 4:59 · Adam is leading it", then "Everyone, it’s game time!"). It never
   // freezes the hunt: Pause the hunt does that.
   const GAME_HOSTS = ((window.FOR_UNTO_US_CONFIG || {}).gameHosts || []).map(String).filter(Boolean);
   const GAME_MINUTES = [0, 2, 5, 10];
-  const possessive = name => name + (/s$/i.test(name) ? '’' : '’s');
   // When a game starts, the hunt pauses on every phone (a real pause, as Pause the hunt), once per game: if the MC
   // resumes by hand during the game, it stays resumed. "Game over" clears the game and resumes the hunt.
   let gamePaused = '';
@@ -333,9 +332,9 @@ document.write('<link rel="icon" type="image/svg+xml" href="' + ForUntoUsAsset('
     const key = g.host + '|' + g.startsAt;
     if (gamePaused === key) return;
     gamePaused = key;
-    S.pause().then(() => announce('The hunt is paused for ' + possessive(g.host) + ' game.'), problem);
+    S.pause().then(() => announce('The hunt is paused for the game led by ' + g.host + '.'), problem);
   }
-  const gameLine = g => possessive(g.host) + ' game ' + (g.on ? 'is happening now' : 'starts in ' + clock(g.left + 999));
+  const gameLine = g => (g.on ? 'Game time, led by ' + g.host : 'Next game, led by ' + g.host + ', starts in ' + clock(g.left + 999));
   function gamesHtml(m) {
     const g = S.game(m.t, m.now);
     let now = '';
@@ -349,7 +348,7 @@ document.write('<link rel="icon" type="image/svg+xml" href="' + ForUntoUsAsset('
             : '<button class="btn btn--quiet btn--sm" type="button" data-act="game-clear" data-key="game-clear">Cancel</button>') +
         '</div></div>';
     }
-    const rows = GAME_HOSTS.map(h => '<div class="mc-game-row"><span class="mc-game-host">' + esc(possessive(h)) + ' game</span>' +
+    const rows = GAME_HOSTS.map(h => '<div class="mc-game-row"><span class="mc-game-host">Led by ' + esc(h) + '</span>' +
       '<div class="mc-game-btns">' + GAME_MINUTES.map(min =>
         '<button class="btn btn--secondary btn--sm" type="button" data-act="game" data-host="' + esc(h) + '" data-min="' + min + '" data-key="game:' + esc(h) + ':' + min + '">' +
           (min ? 'In ' + min + ' min' : 'Now') + '</button>').join('') +
@@ -861,7 +860,7 @@ document.write('<link rel="icon" type="image/svg+xml" href="' + ForUntoUsAsset('
         const host = el.dataset.host, min = +el.dataset.min || 0;
         ui.focusNext = 'game-clear';
         await S.announceGame(host, min * 60000);
-        announce(possessive(host) + ' game ' + (min ? 'starts in ' + min + ' minute' + (min > 1 ? 's' : '') : 'is happening now') + ' on the TV and phones.');
+        announce('Game led by ' + host + (min ? ' starts in ' + min + ' minute' + (min > 1 ? 's' : '') : ' is on now') + ' on the TV and phones.');
         render();
         return;
       }

@@ -695,7 +695,6 @@ addEventListener('resize', fit); fit();
   }
 
   // ---------- Minute to Win It ----------
-  const possessive = name => name + (/s$/i.test(name) ? '\u2019' : '\u2019s');
   function renderGame() {
     const el = $('v-game'), g = S.tree && typeof S.game === 'function' ? S.game(S.tree) : null;
     const on = !!g;
@@ -705,9 +704,10 @@ addEventListener('resize', fit); fit();
     el.classList.toggle('is-full', full);
     el.classList.toggle('is-live', g.on);
     const set = (id, txt) => { const e = $(id); if (e.textContent !== txt) e.textContent = txt; };
-    set('gm-title', g.on ? possessive(g.host) + ' game is happening now' : possessive(g.host) + ' game starts in');
+    // Everyone plays every game; the host only leads it.
+    set('gm-title', g.on ? 'Everyone, it\u2019s game time!' : 'Next game starts in');
     set('gm-count', g.on ? '' : full ? String(Math.ceil(g.left / 1000)) : clock(g.left + 999));
-    set('gm-note', !g.on && full ? 'Get ready!' : '');
+    set('gm-note', g.on ? g.host + ' is leading this game.' : (full ? 'Get ready! ' : '') + g.host + ' is leading it.');
   }
 
   function render() {

@@ -20,12 +20,13 @@ document.write('<link rel="icon" type="image/svg+xml" href="' + ForUntoUsAsset('
 </head>
 <body>
 <div class="offline" id="offline" role="status" hidden>Reconnecting…</div>
-<div class="game-bar" id="game-bar" role="status" hidden><span class="label label--gilt">Minute to Win It</span><p class="game-bar-line" id="game-line"></p><p class="game-bar-count" id="game-count"></p></div>
+<div class="game-bar" id="game-bar" role="status" hidden><span class="label label--gilt">Minute to Win It</span><p class="game-bar-line" id="game-line"></p><p class="game-bar-count" id="game-count"></p><p class="game-bar-lead" id="game-lead"></p></div>
 <div class="game-layer" id="game-layer" role="alertdialog" aria-modal="true" aria-labelledby="game-layer-h" hidden>
   <div class="game-layer-in">
     <p class="label label--gilt">Minute to Win It</p>
     <h2 class="game-layer-h" id="game-layer-h"></h2>
     <p class="game-layer-count" id="game-layer-count" role="timer"></p>
+    <p class="game-layer-lead" id="game-layer-lead"></p>
   </div>
 </div>
 <div class="paused-layer" id="paused-bar" role="alertdialog" aria-modal="true" aria-labelledby="paused-h" aria-describedby="paused-text" hidden>
@@ -929,14 +930,17 @@ document.write('<link rel="icon" type="image/svg+xml" href="' + ForUntoUsAsset('
     const g = S && S.tree && typeof S.game === 'function' ? S.game(S.tree) : null;
     gameBar.hidden = !g;
     if (!g) { gameSeen = ''; gameLayer.hidden = true; document.body.classList.remove('is-game'); return; }
-    const who = g.host + (/s$/i.test(g.host) ? '\u2019' : '\u2019s');
     const secs = Math.ceil(g.left / 1000);
     const count = Math.floor(secs / 60) + ':' + String(secs % 60).padStart(2, '0');
-    setText('game-line', g.on ? who + ' game is happening now' : who + ' game starts in');
+    // Everyone plays every game; the host only leads it.
+    const lead = g.host + (g.on ? ' is leading this game.' : ' is leading it.');
+    setText('game-line', g.on ? 'Everyone, it\u2019s game time!' : 'Next game starts in');
+    setText('game-lead', lead);
     setText('game-count', g.on ? '' : count);
     gameBar.classList.toggle('is-on', g.on);
     const full = g.on || g.left <= 10000;
-    setText('game-layer-h', g.on ? who + ' game is happening now' : who + ' game starts in');
+    setText('game-layer-h', g.on ? 'Everyone, it\u2019s game time!' : 'Next game starts in');
+    setText('game-layer-lead', lead);
     setText('game-layer-count', g.on ? '' : String(secs));
     gameLayer.classList.toggle('is-on', g.on);
     const seen = g.host + '|' + g.startsAt + '|' + g.on;
