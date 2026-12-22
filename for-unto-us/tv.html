@@ -56,6 +56,7 @@
         </section>
         <section id="r-news" aria-live="polite" hidden></section>
         <section class="tv-opened" id="r-opened" aria-label="Clues opened by the MC"></section>
+        <figure class="tv-rail-art" id="r-art" aria-hidden="true"></figure>
       </aside>
     </div>
   </section>
@@ -265,6 +266,43 @@ addEventListener('resize', fit); fit();
     });
   })();
 
+  // The race screen's gallery: Nativity paintings with their scripture, one at a time, in story order
+  // (starting at the Nativity). renderOpened hides it when an opened clue needs the room.
+  (function railArt() {
+    const fig = $('r-art');
+    const ART = [
+      ['04c3974e', 'Mary Learns of Christ’s Birth from Angel Gabriel', 'Thou shalt conceive in thy womb, and bring forth a son, and shalt call his name Jesus.', 'Luke 1:31'],
+      ['b630017e', 'Joseph Learns of the Birth of Christ', 'Thou shalt call his name Jesus: for he shall save his people from their sins.', 'Matthew 1:21'],
+      ['122088ab', 'Riding into Bethlehem', 'And Joseph also went up from Galilee… unto the city of David, which is called Bethlehem.', 'Luke 2:4'],
+      ['2ce06be0', 'The Nativity', 'And she brought forth her firstborn son, and wrapped him in swaddling clothes, and laid him in a manger.', 'Luke 2:7'],
+      ['6f9df7cd', 'Angel Visits the Shepherds', 'For unto you is born this day in the city of David a Saviour, which is Christ the Lord.', 'Luke 2:11'],
+      ['12499235', 'The Shepherds Find Christ', 'And they came with haste, and found Mary, and Joseph, and the babe lying in a manger.', 'Luke 2:16'],
+      ['2a155c5b', 'Mary and Baby Jesus', 'But Mary kept all these things, and pondered them in her heart.', 'Luke 2:19'],
+      ['f079298c', 'The Wise Men Travel to Visit Jesus', 'We have seen his star in the east, and are come to worship him.', 'Matthew 2:2'],
+    ];
+    const HOLD = 40000;
+    let i = 3, shown = 0;
+    function slide(a) {
+      const el = document.createElement('div');
+      el.className = 'tv-rail-slide';
+      el.innerHTML = '<img src="' + esc(ForUntoUsAsset('art/' + a[0] + '.jpg')) + '" alt="">' +
+        '<figcaption><blockquote>“' + esc(a[2]) + '”</blockquote><cite>' + esc(a[3]) + ' &nbsp;·&nbsp; <i>' + esc(a[1]) + '</i></cite>' +
+        '<span class="credit">Courtesy of The Church of Jesus Christ of Latter-day Saints</span></figcaption>';
+      el.querySelector('img').addEventListener('error', () => el.remove());
+      return el;
+    }
+    function next() {
+      const el = slide(ART[i % ART.length]); i++;
+      fig.appendChild(el);
+      requestAnimationFrame(() => requestAnimationFrame(() => el.classList.add('is-on')));
+      const old = [...fig.children].slice(0, -1);
+      setTimeout(() => old.forEach(o => o.remove()), 3000);
+      shown++;
+    }
+    next();
+    setInterval(next, HOLD);
+  })();
+
   // ---------- waiting ----------
   function renderWaiting(t) {
     const el = $('w-roster');
@@ -428,7 +466,7 @@ addEventListener('resize', fit); fit();
     if (seenOpen !== null && openKey && openKey !== seenOpen) fadeOpen = { key: openKey, at: Date.now() };
     if (seenLog !== null && logKey && logKey !== seenLog) fadeLog = { key: logKey, at: Date.now() };
     seenOpen = openKey; seenLog = logKey;
-    const sig = JSON.stringify([opened, events.map(e => [e.n, e.kind, e.at]), Math.round(el.clientHeight)]);
+    const sig = JSON.stringify([opened, events.map(e => [e.n, e.kind, e.at]), Math.round(el.parentNode.clientHeight)]);
     if (sig === openSig) return;
     openSig = sig;
     const recent = f => !!f && Date.now() - f.at < 1500;
@@ -445,11 +483,17 @@ addEventListener('resize', fit); fit();
     if (opened.length) layouts.push([1, true]);
     layouts.push([0, false]);
     el.classList.remove('is-squeezed');
-    for (const [full, brief] of layouts) {
-      for (let k = Math.min(3, events.length); k >= 0; k--) {
-        el.innerHTML = openedHtml(opened, full, events.slice(0, k), fresh, brief);
-        updateTimes(el);
-        if (fits()) return;
+    // The gallery stays while the richest clue layout still fits beside it (the hint log may give way to it);
+    // if an opened clue would have to shrink, the gallery steps aside and the clues get the whole rail.
+    const art = $('r-art');
+    for (const withArt of [true, false]) {
+      art.classList.toggle('is-hidden', !withArt);
+      for (const [full, brief] of withArt ? layouts.slice(0, 1) : layouts) {
+        for (let k = Math.min(3, events.length); k >= 0; k--) {
+          el.innerHTML = openedHtml(opened, full, events.slice(0, k), fresh, brief);
+          updateTimes(el);
+          if (fits()) return;
+        }
       }
     }
     // Nothing fits (a rail far shorter than any real one): keep the list in the visible column rather than
