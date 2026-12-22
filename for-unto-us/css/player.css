@@ -366,7 +366,23 @@ body.is-paused { overflow: hidden; }                            /* nothing scrol
   background: #17130f; border-bottom: 1px solid var(--gilt-deep); }
 .game-bar[hidden] { display: none; }
 .game-bar .label { font-size: 11px; line-height: 14px; }
-.game-bar-line { margin-top: 2px; font: 500 20px/1.2 var(--serif); font-feature-settings: 'tnum'; color: var(--ink); }
+.game-bar { padding-bottom: 14px; }
+.game-bar-line { margin-top: 4px; font: 500 22px/1.2 var(--serif); color: var(--ink); }
+.game-bar-count { margin-top: 2px; font: 300 44px/1 var(--sans); letter-spacing: -.01em; font-feature-settings: 'tnum'; color: var(--gilt); }
+.game-bar-count:empty { display: none; }
+/* The last 10 seconds and while the game is happening: the whole screen, over the hunt (and over a pause) */
+.game-layer { position: fixed; inset: 0; z-index: 11; display: grid; place-items: center; text-align: center;
+  padding: calc(env(safe-area-inset-top) + 40px) var(--gutter) calc(env(safe-area-inset-bottom) + 40px);
+  background: #0b0a09; animation: paused-in var(--fade) both; }
+.game-layer[hidden] { display: none; }
+.game-layer-in { width: 100%; max-width: 420px; display: flex; flex-direction: column; align-items: center; }
+.game-layer-h { margin-top: 18px; font: 500 46px/1.05 var(--serif); letter-spacing: -.005em; color: var(--ink); text-wrap: balance; }
+.game-layer.is-on .game-layer-h { color: var(--gilt); }
+.game-layer-count { margin-top: 24px; font: 300 140px/1 var(--sans); font-feature-settings: 'tnum'; color: var(--gilt); }
+.game-layer-count:empty { display: none; }
+.game-layer-close { margin-top: 48px; min-width: 160px; }
+body.is-game { overflow: hidden; }
+@media (prefers-reduced-motion: reduce) { .game-layer { animation: none; } }
 .game-bar.is-on { background: #211a10; border-bottom-color: var(--gilt); }
 .game-bar.is-on .game-bar-line { color: var(--gilt); }
 .game-bar:not([hidden]) ~ #app .appbar { min-height: 56px; padding-top: 0; }

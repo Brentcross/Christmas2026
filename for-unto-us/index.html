@@ -20,7 +20,15 @@ document.write('<link rel="icon" type="image/svg+xml" href="' + ForUntoUsAsset('
 </head>
 <body>
 <div class="offline" id="offline" role="status" hidden>Reconnecting…</div>
-<div class="game-bar" id="game-bar" role="status" hidden><span class="label label--gilt">Minute to Win It</span><p class="game-bar-line" id="game-line"></p></div>
+<div class="game-bar" id="game-bar" role="status" hidden><span class="label label--gilt">Minute to Win It</span><p class="game-bar-line" id="game-line"></p><p class="game-bar-count" id="game-count"></p></div>
+<div class="game-layer" id="game-layer" role="alertdialog" aria-modal="true" aria-labelledby="game-layer-h" hidden>
+  <div class="game-layer-in">
+    <p class="label label--gilt">Minute to Win It</p>
+    <h2 class="game-layer-h" id="game-layer-h"></h2>
+    <p class="game-layer-count" id="game-layer-count" role="timer"></p>
+    <button class="btn btn--secondary game-layer-close" type="button" id="game-layer-close">Close</button>
+  </div>
+</div>
 <div class="paused-layer" id="paused-bar" role="alertdialog" aria-modal="true" aria-labelledby="paused-h" aria-describedby="paused-text" hidden>
   <div class="paused-in">
     <div class="paused-icon" aria-hidden="true"><i></i><i></i></div>
@@ -913,23 +921,37 @@ document.write('<link rel="icon" type="image/svg+xml" href="' + ForUntoUsAsset('
 
   // Minute to Win It: the MC announced someone's game. A bar at the top counts down; the hunt keeps going. A phone that
   // can buzz does so when a game is announced and again when it starts.
-  const gameBar = document.getElementById('game-bar'), gameLineEl = document.getElementById('game-line');
-  let gameSeen = '';
+  // For the last 10 seconds and while the game is happening, it fills the screen (Close puts it back to the bar).
+  const gameBar = document.getElementById('game-bar'), gameLayer = document.getElementById('game-layer');
+  const setText = (id, txt) => { const e = document.getElementById(id); if (e.textContent !== txt) e.textContent = txt; };
+  let gameSeen = '', gameClosed = '';
+  document.getElementById('game-layer-close').addEventListener('click', () => { gameClosed = gameSeen; showGame(); });
   function showGame() {
     const g = S && S.tree && typeof S.game === 'function' ? S.game(S.tree) : null;
     gameBar.hidden = !g;
-    if (!g) { gameSeen = ''; return; }
+    if (!g) { gameSeen = ''; gameLayer.hidden = true; document.body.classList.remove('is-game'); return; }
     const who = g.host + (/s$/i.test(g.host) ? '\u2019' : '\u2019s');
     const secs = Math.ceil(g.left / 1000);
-    const txt = g.on ? who + ' game is on now!' : who + ' game starts in ' + Math.floor(secs / 60) + ':' + String(secs % 60).padStart(2, '0');
-    if (gameLineEl.textContent !== txt) gameLineEl.textContent = txt;
+    const count = Math.floor(secs / 60) + ':' + String(secs % 60).padStart(2, '0');
+    setText('game-line', g.on ? who + ' game is happening now' : who + ' game starts in');
+    setText('game-count', g.on ? '' : count);
     gameBar.classList.toggle('is-on', g.on);
+    const full = g.on || g.left <= 10000;
+    setText('game-layer-h', g.on ? who + ' game is happening now' : who + ' game starts in');
+    setText('game-layer-count', g.on ? '' : String(secs));
+    gameLayer.classList.toggle('is-on', g.on);
     const seen = g.host + '|' + g.startsAt + '|' + g.on;
     if (seen !== gameSeen) {
       if (gameSeen.split('|').slice(0, 2).join('|') !== seen.split('|').slice(0, 2).join('|') || g.on) {
         try { if (navigator.vibrate) navigator.vibrate(g.on ? [300, 120, 300] : [120]); } catch (e) { /* no buzz */ }
       }
       gameSeen = seen;
+    }
+    const layerOn = full && gameClosed !== seen;
+    if (gameLayer.hidden === layerOn) {
+      gameLayer.hidden = !layerOn;
+      document.body.classList.toggle('is-game', layerOn);
+      if (layerOn) { const a = document.activeElement; if (a && a !== document.body && app.contains(a)) a.blur(); }
     }
   }
   setInterval(showGame, 1000);

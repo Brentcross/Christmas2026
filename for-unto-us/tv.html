@@ -705,9 +705,9 @@ addEventListener('resize', fit); fit();
     el.classList.toggle('is-full', full);
     el.classList.toggle('is-live', g.on);
     const set = (id, txt) => { const e = $(id); if (e.textContent !== txt) e.textContent = txt; };
-    set('gm-title', g.on ? possessive(g.host) + ' game is on!' : possessive(g.host) + ' game starts in');
+    set('gm-title', g.on ? possessive(g.host) + ' game is happening now' : possessive(g.host) + ' game starts in');
     set('gm-count', g.on ? '' : full ? String(Math.ceil(g.left / 1000)) : clock(g.left + 999));
-    set('gm-note', g.on ? 'Come and play or cheer them on. The hunt keeps going.' : full ? 'Get ready!' : 'The hunt keeps going until then.');
+    set('gm-note', !g.on && full ? 'Get ready!' : '');
   }
 
   function render() {

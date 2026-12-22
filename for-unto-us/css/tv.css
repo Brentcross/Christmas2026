@@ -327,7 +327,7 @@ html.tv-page, html.tv-page body { height: 100%; margin: 0; overflow: hidden; bac
 .tv-game-title { margin-top: 10px; font: 500 64px/1.05 var(--serif); letter-spacing: -.005em; color: var(--ink); }
 .tv-game-note { margin-top: 8px; font: 400 24px/1.4 var(--sans); color: var(--ink-2); }
 .tv-game-count { font: 300 120px/1 var(--sans); letter-spacing: -.02em; font-feature-settings: 'tnum'; color: var(--gilt); }
-.tv-game.is-full { top: 0; height: auto; background: rgba(11,10,9,.97); border-top: 0; place-items: center; text-align: center; }
+.tv-game.is-full { top: 0; height: auto; background: #0b0a09; border-top: 0; place-items: center; text-align: center; }
 .tv-game.is-full .tv-game-inner { flex-direction: column; gap: 40px; padding: 0; }
 .tv-game.is-full .tv-game-title { margin-top: 24px; font-size: 120px; }
 .tv-game.is-full .tv-game-note { margin-top: 32px; font-size: 32px; }
