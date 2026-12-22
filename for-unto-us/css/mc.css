@@ -292,3 +292,16 @@
   .mc-places li { grid-template-columns: 44px minmax(0, 1fr); }
   .mc-places-how { grid-column: 2; text-align: left; white-space: normal; }
 }
+
+/* ---------- Minute to Win It: a countdown on the TV and phones (the hunt keeps going) ---------- */
+.mc-game-now { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px 24px;
+  margin-top: 16px; padding: 16px 20px; border: 1px solid var(--gilt-deep); border-left: 2px solid var(--gilt); border-radius: var(--radius); }
+.mc-game-now .mc-buttons { margin-top: 0; }
+.mc-game-line { margin-top: 6px; font: 500 26px/1.15 var(--serif); font-feature-settings: 'tnum'; color: var(--ink); }
+.mc-game-now.is-on .mc-game-line { color: var(--gilt); }
+.mc-game-rows { margin-top: 16px; border-top: 1px solid var(--rule); }
+.mc-game-row { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px 20px;
+  padding: 12px 0; border-bottom: 1px solid var(--rule); }
+.mc-game-host { font: 500 20px/1.2 var(--serif); color: var(--ink); }
+.mc-game-btns { display: flex; flex-wrap: wrap; gap: 8px; }
+#sec-games > .mc-note { margin-top: 12px; max-width: 70ch; }

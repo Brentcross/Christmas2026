@@ -13,6 +13,8 @@
 //     pausedTotal ms the hunt has stood paused so far (added up at each resume), for the clock
 //     ended       { at, early }  once the MC has ended the hunt (early: not everyone had finished): no more progress
 //     reveal      { at }  once the MC has revealed the results on the TV (only after the end; pressed again: a new at)
+//     game        { host, at, delay }  a Minute to Win It game the MC announced: host's game starts delay ms after at
+//                 (delay 0: on now). Only a countdown on the TV and phones: the hunt goes on (absent otherwise)
 //   }
 //   players: { <id>: { name, team, members[], pinHash, createdAt,
 //                      found[], solved[], gifts[], giftsAt, lastAt, clueAt, finishedAt } }
@@ -646,6 +648,16 @@
     }));
   }
 
+  // ----- Minute to Win It games: an announcement only, the hunt goes on (Pause is what freezes it) -----
+  // The game the MC announced: { host, at, startsAt, left (ms to go, 0 once on), on }, or null. now defaults to Date.now().
+  function game(t, now) {
+    const g = metaOf(t).game;
+    if (!g || !g.host) return null;
+    if (now == null) now = Date.now();
+    const at = +g.at || now, startsAt = at + Math.max(0, +g.delay || 0);
+    return { host: String(g.host), at, startsAt, left: Math.max(0, startsAt - now), on: now >= startsAt };
+  }
+
   // ----- MC releases -----
   const RELEASE_KINDS = ['hint1', 'hint2', 'kids', 'open'];
   const releaseKey = n => 'c' + n;
@@ -891,6 +903,13 @@
   });
   // MC: show the results on the TV. Only after the end ('not-ended'); pressed again, the TV starts the reveal over.
   const reveal = () => mcMeta(g => (metaOf(g).ended ? { body: { reveal: { at: SERVER_TIME } } } : { refuse: 'not-ended' }));
+  // MC: announce host's game, starting in delayMs (0: on now). It replaces any earlier announcement. Sent once.
+  const announceGame = (host, delayMs) => {
+    if (!loaded) return NOT_LOADED();
+    return write('set', 'meta/game', { host: String(host).trim(), at: SERVER_TIME, delay: Math.max(0, Math.round(+delayMs || 0)) }, once());
+  };
+  // MC: take the game announcement off the TV and phones.
+  const clearGame = () => (loaded ? write('set', 'meta/game', null, once()) : NOT_LOADED());
   // MC: take the reveal off the TV again (back to "The hunt has ended").
   const unreveal = () => mcMeta(g => (metaOf(g).reveal ? { body: { reveal: null } } : { skip: true }));
 
@@ -917,11 +936,11 @@
     meta: metaOf, started, startKey, players, player, ghostIds, progress, clueSince, cardStatus,
     standings, place, finishers, latestWrite, allGifts,
     RELEASE_KINDS, releaseKey, releaseFor, releases, openedClues, lastReleaseAt,
-    isPaused, pausedAt, isEnded, revealAt, elapsed, finalStandings,
+    isPaused, pausedAt, isEnded, revealAt, elapsed, finalStandings, game,
     // writing
     addPlayer, checkPin, setPin, removePlayer, findCard, solveCard, setGifts, addGift,
     startHunt, release, releaseFromHunt, unrelease, clearProgress, removeGhosts, newGame,
-    pause, resume, endGame, reopenGame, reveal, unreveal,
+    pause, resume, endGame, reopenGame, reveal, unreveal, announceGame, clearGame,
   };
 
   if (firebaseUrl) {

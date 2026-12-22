@@ -181,6 +181,7 @@ document.write('<link rel="icon" type="image/svg+xml" href="' + ForUntoUsAsset('
       '<div class="mc-band" id="band" role="region" aria-label="The hunt is paused" hidden></div>' +
       '<div class="mc-stack" id="stack">' +
         '<section class="panel" id="sec-hunt" aria-labelledby="hunt-h"></section>' +
+        '<section class="panel" id="sec-games" aria-labelledby="games-h"></section>' +
         '<section class="panel" id="sec-clues" aria-labelledby="clues-h"></section>' +
         '<section class="panel" id="sec-players" aria-labelledby="players-h"></section>' +
         '<section class="panel" id="sec-screens" aria-labelledby="screens-h"></section>' +
@@ -243,8 +244,8 @@ document.write('<link rel="icon" type="image/svg+xml" href="' + ForUntoUsAsset('
   }
   function arrange(started) {
     // Before the start the roster matters most; once running, the clue controls do.
-    const want = started ? ['sec-hunt', 'sec-clues', 'sec-players', 'sec-screens', 'sec-over']
-      : ['sec-hunt', 'sec-players', 'sec-clues', 'sec-screens', 'sec-over'];
+    const want = started ? ['sec-hunt', 'sec-games', 'sec-clues', 'sec-players', 'sec-screens', 'sec-over']
+      : ['sec-hunt', 'sec-games', 'sec-players', 'sec-clues', 'sec-screens', 'sec-over'];
     const stack = $('stack');
     if ([...stack.children].map(e => e.id).join() !== want.join()) want.forEach(id => stack.appendChild($(id)));
   }
@@ -259,10 +260,10 @@ document.write('<link rel="icon" type="image/svg+xml" href="' + ForUntoUsAsset('
       paint('band', ''); $('band').hidden = true;
       paint('sec-hunt', '<h2 class="panel-title" id="hunt-h">The hunt</h2><p class="mc-ready">Connecting to the game…</p>');
       paint('sec-screens', screensHtml());
-      for (const id of ['sec-clues', 'sec-players', 'sec-over']) $(id).hidden = true;
+      for (const id of ['sec-games', 'sec-clues', 'sec-players', 'sec-over']) $(id).hidden = true;
       return;
     }
-    for (const id of ['sec-clues', 'sec-players', 'sec-over']) $(id).hidden = false;
+    for (const id of ['sec-games', 'sec-clues', 'sec-players', 'sec-over']) $(id).hidden = false;
     if (ui.pinMsg && ui.pinMsg.until < now) ui.pinMsg = null;
     if (ui.pinFor && !S.player(t, ui.pinFor)) { ui.pinFor = null; ui.pinDraft = ''; }
     const m = model(t, now);
@@ -277,6 +278,7 @@ document.write('<link rel="icon" type="image/svg+xml" href="' + ForUntoUsAsset('
     const band = bandHtml(m);
     paint('band', band); $('band').hidden = !band;
     paint('sec-hunt', !m.started ? readyHtml(m) : m.ended ? endedHtml(m) : runningHtml(m));
+    paint('sec-games', gamesHtml(m));
     paint('sec-clues', cluesHtml(m));
     paint('sec-players', playersHtml(m));
     paint('sec-screens', screensHtml());
@@ -287,6 +289,12 @@ document.write('<link rel="icon" type="image/svg+xml" href="' + ForUntoUsAsset('
   function tick() {
     const el = $('timer');
     if (el && S.started(S.tree)) el.textContent = clock(S.elapsed(S.tree, Date.now()));   // stands still while paused
+    const gl = $('game-line'), g = S.tree && S.game(S.tree);
+    if (gl && g) {
+      const txt = gameLine(g);
+      if (gl.textContent !== txt) gl.textContent = txt;
+      if (g.on !== (gl.dataset.on === '1')) render();         // the countdown just ran out: "is on now"
+    }
   }
   function setOffline() {
     const el = $('offline');
@@ -307,6 +315,36 @@ document.write('<link rel="icon" type="image/svg+xml" href="' + ForUntoUsAsset('
     const label = m.ended ? 'Final time' : m.paused ? 'Paused at' : 'Time in the hunt';
     return '<span class="label">' + label + '</span><span class="mc-timer' + (m.paused || m.ended ? ' is-still' : '') +
       '" id="timer" role="timer" aria-label="' + label + '"></span>';
+  }
+
+  // ----- Minute to Win It games -----
+  // An announcement on the TV and every phone ("Adam’s game starts in 4:59", then "Adam’s game is on now"). It never
+  // freezes the hunt: Pause the hunt does that.
+  const GAME_HOSTS = ((window.FOR_UNTO_US_CONFIG || {}).gameHosts || []).map(String).filter(Boolean);
+  const GAME_MINUTES = [0, 2, 5, 10];
+  const possessive = name => name + (/s$/i.test(name) ? '’' : '’s');
+  const gameLine = g => possessive(g.host) + ' game ' + (g.on ? 'is on now' : 'starts in ' + clock(g.left + 999));
+  function gamesHtml(m) {
+    const g = S.game(m.t, m.now);
+    let now = '';
+    if (g) {
+      now = '<div class="mc-game-now' + (g.on ? ' is-on' : '') + '" role="status">' +
+        '<div><span class="label">On the TV and phones</span>' +
+          '<p class="mc-game-line" id="game-line" data-on="' + (g.on ? 1 : 0) + '">' + esc(gameLine(g)) + '</p></div>' +
+        '<div class="mc-buttons">' +
+          (g.on ? '' : '<button class="btn btn--secondary btn--sm" type="button" data-act="game" data-host="' + esc(g.host) + '" data-min="0" data-key="game-now">Start it now</button>') +
+          '<button class="btn btn--quiet btn--sm" type="button" data-act="game-clear" data-key="game-clear">' + (g.on ? 'Game over: clear it' : 'Cancel') + '</button>' +
+        '</div></div>';
+    }
+    const rows = GAME_HOSTS.map(h => '<div class="mc-game-row"><span class="mc-game-host">' + esc(possessive(h)) + ' game</span>' +
+      '<div class="mc-game-btns">' + GAME_MINUTES.map(min =>
+        '<button class="btn btn--secondary btn--sm" type="button" data-act="game" data-host="' + esc(h) + '" data-min="' + min + '" data-key="game:' + esc(h) + ':' + min + '">' +
+          (min ? 'In ' + min + ' min' : 'Now') + '</button>').join('') +
+      '</div></div>').join('');
+    return '<div class="panel-head"><h2 class="panel-title" id="games-h">Minute to Win It</h2></div>' +
+      now +
+      (rows ? '<div class="mc-game-rows">' + rows + '</div>' : '<p class="mc-note">Add names to gameHosts in config.js to get a button row for each.</p>') +
+      '<p class="mc-note">Puts a countdown on the TV and every phone. The hunt and its clock keep going; to freeze the phones, use Pause the hunt.</p>';
   }
 
   // ----- Pause, end and the reveal -----
@@ -806,6 +844,19 @@ document.write('<link rel="icon" type="image/svg+xml" href="' + ForUntoUsAsset('
         render();
         return;
       }
+      case 'game': {
+        const host = el.dataset.host, min = +el.dataset.min || 0;
+        ui.focusNext = 'game-clear';
+        await S.announceGame(host, min * 60000);
+        announce(possessive(host) + ' game ' + (min ? 'starts in ' + min + ' minute' + (min > 1 ? 's' : '') : 'is on now') + ' on the TV and phones.');
+        render();
+        return;
+      }
+      case 'game-clear':
+        await S.clearGame();
+        announce('The game announcement is off the TV and phones.');
+        render();
+        return;
       case 'do-pause':
         ui.ctl = null; ui.focusNext = 'ctl:resume';
         await S.pause();

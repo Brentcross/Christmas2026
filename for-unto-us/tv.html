@@ -102,6 +102,19 @@
     <div class="tv-results-main" id="rv-final"></div>
   </section>
 
+  <!-- Minute to Win It: the MC announced someone's game. A banner along the bottom while it counts down (the race
+       stays in view), the whole screen for the last 10 seconds and once it is on. The hunt keeps going under it. -->
+  <section class="tv-game is-off" id="v-game" aria-label="Minute to Win It" aria-hidden="true">
+    <div class="tv-game-inner">
+      <div class="tv-game-what">
+        <span class="label label--gilt">Minute to Win It</span>
+        <h1 class="tv-game-title" id="gm-title"></h1>
+        <p class="tv-game-note" id="gm-note"></p>
+      </div>
+      <div class="tv-game-count" id="gm-count" role="timer"></div>
+    </div>
+  </section>
+
   <!-- The MC paused the hunt: a calm layer over whatever is on screen (the standings stay faintly visible) -->
   <section class="tv-paused is-off" id="v-paused" aria-label="The hunt is paused" aria-hidden="true">
     <div class="tv-paused-inner">
@@ -678,6 +691,23 @@ addEventListener('resize', fit); fit();
     if (down) off.textContent = everConnected ? 'Reconnecting…' : 'Connecting…';
     updateTimes($('r-opened'));
     chooseView();
+    renderGame();
+  }
+
+  // ---------- Minute to Win It ----------
+  const possessive = name => name + (/s$/i.test(name) ? '\u2019' : '\u2019s');
+  function renderGame() {
+    const el = $('v-game'), g = S.tree && typeof S.game === 'function' ? S.game(S.tree) : null;
+    const on = !!g;
+    if (el.classList.contains('is-off') === on) { el.classList.toggle('is-off', !on); el.setAttribute('aria-hidden', on ? 'false' : 'true'); }
+    if (!g) return;
+    const full = g.on || g.left <= 10000;
+    el.classList.toggle('is-full', full);
+    el.classList.toggle('is-live', g.on);
+    const set = (id, txt) => { const e = $(id); if (e.textContent !== txt) e.textContent = txt; };
+    set('gm-title', g.on ? possessive(g.host) + ' game is on!' : possessive(g.host) + ' game starts in');
+    set('gm-count', g.on ? '' : full ? String(Math.ceil(g.left / 1000)) : clock(g.left + 999));
+    set('gm-note', g.on ? 'Come and play or cheer them on. The hunt keeps going.' : full ? 'Get ready!' : 'The hunt keeps going until then.');
   }
 
   function render() {
