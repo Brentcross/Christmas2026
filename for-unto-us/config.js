@@ -35,7 +35,7 @@ window.FOR_UNTO_US_CONFIG = {
       ['Rock, Paper, Scissors, Christmas style', 'Led by Adam'],
       ['Bottle flipping game', 'Led by Brent'],
       ['Chair counting game', 'Led by Mom'],
-      ['Christmas caroling to close the night', 'With Bob and Linda'],
+      ['Christmas caroling to close the night'],
     ],
   },
   // The evening's plan, shown in the MC console. Times are the plan (24-hour clock). The one marked start: true is the
