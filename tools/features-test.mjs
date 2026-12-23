@@ -223,13 +223,25 @@ console.log('\n# TV: videos and the painting gallery');
 {
   const { ctx, tv, mc, phone, meta } = await party();
   // Opening video (O) and how to play (H) on the home screen.
+  // No video kept on this computer yet: a note says how to load one.
+  expect(await tv.evaluate(() => !(window.FOR_UNTO_US_CONFIG || {}).openingVideo), 'config: no YouTube opening video any more');
+  await mc.locator('[data-key="tv-screen:hunt"]').click();
+  await until(async () => (await tv.evaluate(() => document.getElementById('stage').dataset.view)) === 'waiting');
   await tv.keyboard.press('o');
   expect(await until(() => visible(tv, '#opening')), 'O opens the opening video');
-  const src = await tv.evaluate(() => { const f = document.querySelector('#opening iframe'); return f ? f.src : ''; });
-  expect(/youtube(-nocookie)?\.com\/embed\/fBB39PFaQXU/.test(src), 'it plays the YouTube video: ' + src.split('?')[0]);
+  expect((await text(tv, '#opening')).includes('Use a video file from this computer'), 'with no video yet, it says how to load one');
+  await tv.keyboard.press('Escape');
+  // Load the video file on the TV computer: it plays from there, and stays after a reload.
+  await tv.setInputFiles('#opening-file', 'tools/fixtures/test-opening.mp4');
+  expect(await until(async () => (await text(tv, '#opening-file-status')).includes('test-opening.mp4')), 'TV: the chosen video file is kept: ' + await text(tv, '#opening-file-status'));
+  await tv.reload();
+  expect(await until(async () => (await text(tv, '#opening-file-status')).includes('kept on this computer')), 'TV: after a reload the video file is still there');
+  await tv.keyboard.press('o');
+  expect(await until(() => tv.evaluate(() => { const v = document.querySelector('#opening video'); return !!v && /^blob:/.test(v.src); })), 'O plays the video from this computer');
+  expect(await until(() => tv.evaluate(() => { const v = document.querySelector('#opening video'); return v && v.currentTime > 0.3; })), 'the video file really plays');
   await tv.keyboard.press('Escape');
   expect(await until(async () => !(await visible(tv, '#opening'))), 'Esc closes it');
-  expect(await until(() => tv.evaluate(() => !document.querySelector('#opening iframe')), 3000), 'closing stops the video (the player is removed)');
+  expect(await until(() => tv.evaluate(() => !document.querySelector('#opening video')), 3000), 'closing stops the video (the player is removed)');
   await tv.keyboard.press('h');
   expect(await until(() => visible(tv, '#howto')), 'H opens How to play');
   expect(/media\/how-to-play\.(mp4|webm)/.test(await tv.evaluate(() => document.getElementById('howto-video').currentSrc || document.getElementById('howto-video').src)), 'it plays the how-to video');
@@ -271,10 +283,10 @@ console.log('\n# The MC’s TV remote');
   expect((await text(mc, '#sec-remote')).includes('TV remote'), 'MC: the TV remote panel is there before the start');
   await mcClick(mc, 'Play the opening video');
   expect(await until(() => visible(tv, '#opening')), 'remote: the TV plays the opening video');
-  expect(await until(() => tv.evaluate(() => /fBB39PFaQXU/.test((document.querySelector('#opening iframe') || {}).src || ''))), 'remote: it is the YouTube video');
+  expect(await until(() => tv.evaluate(() => !!document.querySelector('#opening .tv-opening-empty, #opening video'))), 'remote: the opening layer is showing');
   await mcClick(mc, 'Play How to play');
   expect(await until(() => visible(tv, '#howto')), 'remote: the TV switches to How to play');
-  expect(await until(() => tv.evaluate(() => !document.querySelector('#opening iframe'))), 'remote: the opening video stops when How to play starts');
+  expect(await until(() => tv.evaluate(() => !document.querySelector('#opening video, #opening .tv-opening-empty'))), 'remote: the opening video stops when How to play starts');
   expect(await until(() => tv.evaluate(() => { const v = document.getElementById('howto-video'); return !v.paused; })), 'remote: How to play is playing');
   await mcClick(mc, 'Stop the video');
   expect(await until(async () => !(await visible(tv, '#howto')) && !(await visible(tv, '#opening'))), 'remote: Stop closes the video');
@@ -291,6 +303,45 @@ console.log('\n# The MC’s TV remote');
   await mc.evaluate(() => StarStore.announceGame('Adam', 0, 'Rock Paper Scissors'));
   await mcClick(mc, 'Play How to play');
   expect(await until(() => tv.evaluate(() => { const e = document.elementFromPoint(960, 540); return !!(e && e.closest('#howto')); })), 'remote: the video plays on top of the race and game screens');
+  await ctx.close();
+}
+
+// =====================================================================
+console.log('\n# Welcome screen, and gifts only at the very end');
+{
+  const { ctx, tv, mc, phone, meta } = await party({ clock: new Date('2026-12-24T15:45:00-07:00') });
+  const view = () => tv.evaluate(() => document.getElementById('stage').dataset.view);
+  expect(await until(async () => (await view()) === 'welcome'), 'TV: the party’s welcome shows first');
+  const w = await text(tv, '#v-welcome');
+  expect(w.includes('Welcome to the 35th Annual') && w.includes('Christmas Eve Party') && w.includes('For unto us a child is born') &&
+    w.includes('music, games, worship and food') && ['riddle hunt', 'Cheerio threading game', 'Rock, Paper, Scissors', 'Bottle flipping game', 'Chair counting game', 'Christmas caroling'].every(x => w.includes(x)),
+    'TV: the welcome has the party, the theme, the evening and every activity');
+  expect((await mc.locator('[data-key="tv-screen:welcome"]').getAttribute('aria-pressed')) === 'true', 'MC: the remote shows the TV is on the welcome');
+  await mc.locator('[data-key="tv-screen:hunt"]').click();
+  expect(await until(async () => (await view()) === 'waiting'), 'MC remote, 2: the TV moves on to the hunt’s join screen');
+  expect(await visible(tv, '[data-opening]') && await visible(tv, '[data-howto]'), 'the join screen has both video buttons');
+  await tv.reload(); await ctx.clock.runFor(1500);
+  expect(await until(async () => (await view()) === 'waiting'), 'a reloaded TV stays on the screen the MC chose');
+  await mc.locator('[data-key="tv-screen:welcome"]').click();
+  expect(await until(async () => (await view()) === 'welcome'), 'MC remote, 1: back to the welcome');
+  // A gift before the start, then the hunt: the race only, with no gifts screen in between.
+  const P = await phone('Ryan', '1111');
+  if (!(await P.evaluate(() => document.getElementById('gift-panel').open))) await P.locator('#gift-panel summary').click();
+  await P.fill('#early-gift-form input', 'Call Grandma every week'); await P.locator('#early-gift-form button').click();
+  expect(await until(() => mc.evaluate(() => StarStore.allGifts(StarStore.tree).length === 1)), 'a gift is added');
+  await mcClick(mc, 'Start the hunt');
+  expect(await until(async () => (await view()) === 'race'), 'Start: the TV goes from the welcome to the race');
+  expect(await mc.locator('[data-key="tv-screen:welcome"]').isDisabled(), 'MC: the screen switch is off once the hunt runs');
+  const seen = new Set();
+  for (let i = 0; i < 16; i++) { await ctx.clock.runFor(5000); seen.add(await view()); }
+  expect(seen.size === 1 && seen.has('race'), 'during the hunt the TV stays on the race: no gifts screen (80 s): ' + [...seen]);
+  // The very end: the reveal shows the gifts.
+  await mc.evaluate(() => StarStore.endGame());
+  await until(async () => (await meta()).ended);
+  await mc.evaluate(() => StarStore.reveal());
+  const steps = new Set();
+  for (let i = 0; i < 8; i++) { await tv.keyboard.press('ArrowRight'); await ctx.clock.runFor(400); steps.add(await view()); }
+  expect(steps.has('gifts') && steps.has('final'), 'the results reveal shows the gifts, then the final screen: ' + [...steps]);
   await ctx.close();
 }
 

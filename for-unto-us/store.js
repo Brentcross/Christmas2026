@@ -941,6 +941,14 @@
     if (!['opening', 'howto', 'stop'].includes(what)) return Promise.reject(new Error('bad-video'));
     return write('set', 'meta/tvVideo', { what, id: uid(), at: SERVER_TIME }, once());
   };
+  // MC: which screen the TV shows before the start: 'welcome' (the party's welcome) or 'hunt' (the join screen).
+  const setTvScreen = which => {
+    if (!loaded) return NOT_LOADED();
+    if (!['welcome', 'hunt'].includes(which)) return Promise.reject(new Error('bad-screen'));
+    return write('set', 'meta/tvScreen', which, once());
+  };
+  // The MC's choice of TV screen before the start: 'welcome', 'hunt', or null (not chosen yet).
+  const tvScreen = t => { const v = metaOf(t).tvScreen; return v === 'welcome' || v === 'hunt' ? v : null; };
   // The MC's latest TV remote press: { what, id, at }, or null.
   function tvVideoCmd(t) {
     const c = metaOf(t).tvVideo;
@@ -976,7 +984,7 @@
     // writing
     addPlayer, checkPin, setPin, removePlayer, findCard, solveCard, setGifts, addGift,
     startHunt, release, releaseFromHunt, unrelease, clearProgress, removeGhosts, newGame,
-    pause, resume, endGame, reopenGame, reveal, unreveal, announceGame, clearGame, tvVideo, tvVideoCmd,
+    pause, resume, endGame, reopenGame, reveal, unreveal, announceGame, clearGame, tvVideo, tvVideoCmd, setTvScreen, tvScreen,
   };
 
   if (firebaseUrl) {

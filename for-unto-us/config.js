@@ -14,10 +14,30 @@ window.FOR_UNTO_US_CONFIG = {
   firebaseUrl: 'https://christmas-party-66352-default-rtdb.firebaseio.com',
   gameId: 'for-unto-us-2026',
   gameHosts: ['Ryan', 'Adam', 'Brent', 'Mom'],
-  // openingVideo: the video that opens the party, played full screen from the TV's home screen (its button, or the
-  // O key). Either a file in for-unto-us/media (for example 'media/opening.mp4') or a YouTube link. Empty, or a file
-  // that isn't there yet: the TV shows a placeholder where the video will go.
-  openingVideo: 'https://www.youtube.com/watch?v=fBB39PFaQXU',
+  // openingVideo: the video that opens the party, played full screen (the TV's button, the O key or the MC's TV
+  // remote). The TV first plays a video file chosen on the TV computer itself ("Use a video file from this computer"
+  // on the join screen), kept in that browser and never uploaded: use that for a video the public site may not
+  // publish. Otherwise this: a file in for-unto-us/media (for example 'media/opening.mp4') or a YouTube link.
+  // Empty: the TV says how to load one.
+  openingVideo: '',
+  // welcome: the TV's first screen, before the hunt's join screen. The MC console's TV remote switches between them
+  // (Welcome screen / Hunt screen); the TV shows the welcome until the MC moves it on. Remove it to start on the hunt.
+  // items: [what, a small line under it (optional)].
+  welcome: {
+    kicker: 'Christmas Eve 2026',
+    title: ['Welcome to the 35th Annual', 'Christmas Eve Party'],
+    theme: 'For unto us a child is born',
+    themeRef: 'Isaiah 9:6',
+    intro: 'Tonight we will celebrate through music, games, worship and food.',
+    items: [
+      ['A Christmas Eve riddle hunt, played in four rounds'],
+      ['Cheerio threading game', 'Led by Ryan'],
+      ['Rock, Paper, Scissors, Christmas style', 'Led by Adam'],
+      ['Bottle flipping game', 'Led by Brent'],
+      ['Chair counting game', 'Led by Mom'],
+      ['Christmas caroling to close the night', 'With Bob and Linda'],
+    ],
+  },
   // The evening's plan, shown in the MC console. Times are the plan (24-hour clock). The one marked start: true is the
   // moment the MC presses Start the hunt: press Start at 4:06 instead of 4:05 and every time moves 1 minute later.
   // lead: who leads a Minute to Win It game (its row gets a button that counts down to it on the TV and phones).
