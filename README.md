@@ -88,8 +88,10 @@ node tools/seal-test.mjs                               # the sealing (add FOR_UN
 FOR_UNTO_US_RELEASE=1 node tools/seal-test.mjs         # before deploying (with FOR_UNTO_US_PASSPHRASE): also fails if the site holds the sample hunt
 node tools/store-test.mjs                              # the game state, against a stand-in for Firebase
 node tools/for-unto-us-test.mjs [screenshot folder]    # the whole race, end to end (needs FOR_UNTO_US_PASSPHRASE)
+node tools/features-test.mjs                           # Minute to Win It, the schedule, the TV videos and paintings (demo mode)
 ```
 
 - `seal-test.mjs` checks that every card opens only its own part, wrong codes and passphrases open nothing, no secret text is readable in the sealed file, and the browser opens exactly what the tool sealed.
 - `store-test.mjs` checks the shared game state, including two phones on one team and a phone waking from sleep.
+- `features-test.mjs` checks the party features in demo mode with the sample hunt: a game's countdown and lock on the TV and phones, the automatic pause and Game over, Cancel, a game left on at the end, the schedule moving with the real start and games (and ignoring a rehearsal's), the opening and how-to videos, and the race screen's paintings.
 - `for-unto-us-test.mjs` plays the whole race on the real sealed hunt, each screen in its own browser like separate devices, against a small in-memory stand-in for Firebase (it never touches the real database): MC unlock, sign-ups, Start, every station and task type, every kind of MC release, sign-in on another phone, PIN reset, the TV, the print page (every printed QR code is decoded), clear progress, new game and demo mode. It also fetches every file the site serves and fails if any of them contains a code, hiding spot, answer, solution, hint, little-ones line, setup note, riddle or station text, and checks at every step that no phone shows anything it hasn't earned or the MC hasn't released. Set `URL` if the server isn't on `http://localhost:8080/`.
