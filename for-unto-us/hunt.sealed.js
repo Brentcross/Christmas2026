@@ -6,7 +6,7 @@ window.HUNT_SEALED = {
   "format": 1,
   "sealedAt": "2026-11-02T02:24:48.613Z",
   "title": "For Unto Us",
-  "subtitle": "A Christmas hunt through Isaiah 9:6",
+  "subtitle": "A Christmas hunt through Isaiah 9:6–7",
   "intro": "Seven hundred years before Bethlehem, the prophet Isaiah wrote a verse about a child who would be born for us. Tonight each clue leads to a hidden card, from Nazareth to the wall of Zarahemla to the manger, and each card adds the next words of that verse until the last one begins the verse that follows. Keep your scriptures close, because most clues can only be solved inside them, and leave every card just as you found it for those still searching.",
   "decoyMessage": {
     "title": "A false card from Herod",
