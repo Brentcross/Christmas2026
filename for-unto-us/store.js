@@ -934,6 +934,18 @@
     if (g && !g.on) upd['gameLog/' + logKey(g.host)] = null;
     return write('update', 'meta', upd, once());
   }
+  // MC: the TV remote. Tells the TV to play the opening video ('opening'), How to play ('howto'), or to stop
+  // ('stop'). Each press gets its own id, so the TV acts on every new press, and never on one sent before it opened.
+  const tvVideo = what => {
+    if (!loaded) return NOT_LOADED();
+    if (!['opening', 'howto', 'stop'].includes(what)) return Promise.reject(new Error('bad-video'));
+    return write('set', 'meta/tvVideo', { what, id: uid(), at: SERVER_TIME }, once());
+  };
+  // The MC's latest TV remote press: { what, id, at }, or null.
+  function tvVideoCmd(t) {
+    const c = metaOf(t).tvVideo;
+    return c && c.id && c.what ? { what: String(c.what), id: String(c.id), at: +c.at || 0 } : null;
+  }
   // MC: take the reveal off the TV again (back to "The hunt has ended").
   const unreveal = () => mcMeta(g => (metaOf(g).reveal ? { body: { reveal: null } } : { skip: true }));
 
@@ -964,7 +976,7 @@
     // writing
     addPlayer, checkPin, setPin, removePlayer, findCard, solveCard, setGifts, addGift,
     startHunt, release, releaseFromHunt, unrelease, clearProgress, removeGhosts, newGame,
-    pause, resume, endGame, reopenGame, reveal, unreveal, announceGame, clearGame,
+    pause, resume, endGame, reopenGame, reveal, unreveal, announceGame, clearGame, tvVideo, tvVideoCmd,
   };
 
   if (firebaseUrl) {

@@ -366,3 +366,8 @@ html.tv-page, html.tv-page body { height: 100%; margin: 0; overflow: hidden; bac
   text-align: center; border: 2px dashed var(--rule-strong); box-sizing: border-box; }
 .tv-opening-empty .label { font-size: 1.2vw; }
 .tv-opening-empty p { margin: 0; font: 500 3.4vw/1.2 var(--serif); color: var(--ink-2); }
+
+/* The TV remote's reminder: one click so the MC's phone can start videos with sound. */
+.tv-remote-note { position: fixed; z-index: 1001; left: 50%; bottom: 22px; transform: translateX(-50%); padding: 10px 22px; border-radius: 999px;
+  background: rgba(20,18,16,.92); border: 1px solid var(--rule); font: 500 18px/1.3 var(--sans); color: var(--ink-2); }
+.tv-remote-note[hidden] { display: none; }
