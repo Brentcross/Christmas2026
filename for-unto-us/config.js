@@ -15,11 +15,9 @@ window.FOR_UNTO_US_CONFIG = {
   gameId: 'for-unto-us-2026',
   gameHosts: ['Ryan', 'Adam', 'Brent', 'Mom'],
   // openingVideo: the video that opens the party, played full screen (the TV's button, the O key or the MC's TV
-  // remote). The TV first plays a video file chosen on the TV computer itself ("Use a video file from this computer"
-  // on the join screen), kept in that browser and never uploaded: use that for a video the public site may not
-  // publish. Otherwise this: a file in for-unto-us/media (for example 'media/opening.mp4') or a YouTube link.
-  // Empty: the TV says how to load one.
-  openingVideo: '',
+  // remote). Either a file in for-unto-us/media or a YouTube link. Empty, or a file that isn't there yet: a placeholder
+  // that says where to put it.
+  openingVideo: 'media/opening.mp4',
   // welcome: the TV's first screen, before the hunt's join screen. The MC console's TV remote switches between them
   // (Welcome screen / Hunt screen); the TV shows the welcome until the MC moves it on. Remove it to start on the hunt.
   // items: [what, a small line under it (optional)].

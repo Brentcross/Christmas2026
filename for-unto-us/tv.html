@@ -41,10 +41,6 @@
             <button type="button" class="tv-howto-btn" data-opening>&#9654;&#xFE0E; Opening video <span>(press O)</span></button>
             <button type="button" class="tv-howto-btn" data-howto>&#9654;&#xFE0E; Watch how to play <span>(press H)</span></button>
           </div>
-          <div class="tv-local-video">
-            <label class="tv-local-btn">Use a video file from this computer…<input type="file" accept="video/*" id="opening-file" hidden></label>
-            <span class="tv-local-status" id="opening-file-status" aria-live="polite"></span>
-          </div>
         </div>
       </div>
       <section class="tv-waiting-roster" id="w-roster" aria-live="polite"></section>
@@ -809,61 +805,20 @@ addEventListener('resize', fit); fit();
 </div>
 
 <script>
-// The opening video, started by a click, the O key or the MC's TV remote, so the browser allows sound. First choice:
-// a video file chosen on this computer ("Use a video file from this computer"), kept in this browser only (IndexedDB),
-// never uploaded: right for a video the site may not publish. Otherwise config.js openingVideo: a file in media/ or a
-// YouTube link. With neither, a placeholder says how to load one.
+// The opening video (config.js openingVideo): a file in media/ or a YouTube link, started by a click, the O key or
+// the MC's TV remote so the browser allows sound. Until one is set, or while its file is missing, a placeholder shows.
 (function () {
   const layer = document.getElementById('opening'), frame = document.getElementById('opening-frame');
   const src = String((window.FOR_UNTO_US_CONFIG || {}).openingVideo || '').trim();
   const yt = /(?:youtube\.com\/(?:watch\?(?:.*&)?v=|embed\/|shorts\/|live\/)|youtu\.be\/)([\w-]{6,})/.exec(src);
   const placeholder = () => { frame.innerHTML = '<div class="tv-opening-empty"><span class="label label--gilt">Opening video</span>' +
-    '<p>No opening video on this computer yet.</p><p class="how">On the TV’s join screen, choose “Use a video file from this computer”.</p></div>'; };
-
-  // ----- the video file kept on this computer -----
-  const DB = 'for-unto-us-media', STORE = 'files', KEY = 'opening';
-  const idb = () => new Promise((res, rej) => {
-    if (!window.indexedDB) return rej(new Error('no-idb'));
-    const r = indexedDB.open(DB, 1);
-    r.onupgradeneeded = () => r.result.createObjectStore(STORE);
-    r.onsuccess = () => res(r.result); r.onerror = () => rej(r.error);
-  });
-  const idbDo = (mode, fn) => idb().then(db => new Promise((res, rej) => {
-    const tx = db.transaction(STORE, mode), q = fn(tx.objectStore(STORE));
-    tx.oncomplete = () => res(q && q.result); tx.onerror = tx.onabort = () => rej(tx.error);
-  }));
-  let local = null, localUrl = '';          // { name, size, blob }
-  const status = document.getElementById('opening-file-status'), input = document.getElementById('opening-file');
-  const mb = n => Math.round(n / 1048576) + ' MB';
-  function showStatus(msg) {
-    status.textContent = msg != null ? msg : local ? 'Opening video: ' + local.name + ' (' + mb(local.size) + '), kept on this computer' : '';
-  }
-  function useLocal(rec) {
-    if (localUrl) URL.revokeObjectURL(localUrl);
-    local = rec && rec.blob ? rec : null;
-    localUrl = local ? URL.createObjectURL(local.blob) : '';
-    showStatus();
-  }
-  idbDo('readonly', st => st.get(KEY)).then(useLocal, () => {});
-  input.addEventListener('change', () => {
-    const f = input.files && input.files[0];
-    input.value = '';
-    if (!f) return;
-    const rec = { name: f.name, size: f.size, blob: f };
-    showStatus('Saving ' + f.name + ' on this computer…');
-    idbDo('readwrite', st => st.put(rec, KEY)).then(() => useLocal(rec), () => { useLocal(rec); showStatus('Opening video: ' + f.name + ' (for this visit only: the browser would not keep it)'); });
-  });
+    '<p>The video that opens the party will play here.</p><p class="how">Add it to the site as for-unto-us/media/opening.mp4.</p></div>'; };
+  // An earlier build kept a copy of the video in this browser; free that space.
+  try { if (window.indexedDB) indexedDB.deleteDatabase('for-unto-us-media'); } catch (e) {}
 
   function open() {
     frame.textContent = '';
-    if (localUrl) {
-      const v = document.createElement('video');
-      v.src = localUrl; v.playsInline = true; v.setAttribute('aria-label', 'Opening video');
-      v.addEventListener('ended', close);
-      frame.appendChild(v);
-      const p = v.play();
-      if (p && p.catch) p.catch(() => { v.muted = true; v.play().catch(() => {}); });
-    } else if (yt) {
+    if (yt) {
       const f = document.createElement('iframe');
       f.src = 'https://www.youtube-nocookie.com/embed/' + yt[1] + '?autoplay=1&rel=0&playsinline=1';
       f.allow = 'autoplay; encrypted-media; fullscreen'; f.allowFullscreen = true; f.title = 'Opening video';

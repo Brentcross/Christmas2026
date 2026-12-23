@@ -10,6 +10,7 @@
 // it) and Chromium: CHROMIUM=/path/to/chrome, or Playwright's own.
 import http from 'node:http';
 import { readFile } from 'node:fs/promises';
+import fs from 'node:fs';
 import { join, dirname, resolve, extname } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
@@ -223,22 +224,23 @@ console.log('\n# TV: videos and the painting gallery');
 {
   const { ctx, tv, mc, phone, meta } = await party();
   // Opening video (O) and how to play (H) on the home screen.
-  // No video kept on this computer yet: a note says how to load one.
-  expect(await tv.evaluate(() => !(window.FOR_UNTO_US_CONFIG || {}).openingVideo), 'config: no YouTube opening video any more');
+  expect(await tv.evaluate(() => (window.FOR_UNTO_US_CONFIG || {}).openingVideo === 'media/opening.mp4'), 'config: the opening video is the site’s media/opening.mp4');
   await mc.locator('[data-key="tv-screen:hunt"]').click();
   await until(async () => (await tv.evaluate(() => document.getElementById('stage').dataset.view)) === 'waiting');
+  const haveFile = fs.existsSync('for-unto-us/media/opening.mp4');
+  if (!haveFile) {
+    // Not uploaded yet: the placeholder says where it goes. Then a stand-in clip plays the way the real file will.
+    await tv.keyboard.press('o');
+    expect(await until(async () => (await text(tv, '#opening')).includes('media/opening.mp4')), 'no file yet: the placeholder says where it goes');
+    await tv.keyboard.press('Escape');
+    await until(async () => !(await visible(tv, '#opening')));
+    await tv.waitForTimeout(800);
+    await ctx.route(/\/media\/opening\.mp4/, r => r.fulfill({ contentType: 'video/mp4', body: fs.readFileSync('tools/fixtures/test-opening.mp4') }));
+  }
   await tv.keyboard.press('o');
   expect(await until(() => visible(tv, '#opening')), 'O opens the opening video');
-  expect((await text(tv, '#opening')).includes('Use a video file from this computer'), 'with no video yet, it says how to load one');
-  await tv.keyboard.press('Escape');
-  // Load the video file on the TV computer: it plays from there, and stays after a reload.
-  await tv.setInputFiles('#opening-file', 'tools/fixtures/test-opening.mp4');
-  expect(await until(async () => (await text(tv, '#opening-file-status')).includes('test-opening.mp4')), 'TV: the chosen video file is kept: ' + await text(tv, '#opening-file-status'));
-  await tv.reload();
-  expect(await until(async () => (await text(tv, '#opening-file-status')).includes('kept on this computer')), 'TV: after a reload the video file is still there');
-  await tv.keyboard.press('o');
-  expect(await until(() => tv.evaluate(() => { const v = document.querySelector('#opening video'); return !!v && /^blob:/.test(v.src); })), 'O plays the video from this computer');
-  expect(await until(() => tv.evaluate(() => { const v = document.querySelector('#opening video'); return v && v.currentTime > 0.3; })), 'the video file really plays');
+  expect(await until(() => tv.evaluate(() => { const v = document.querySelector('#opening video'); return !!v && /media\/opening\.mp4/.test(v.src); })), 'it plays media/opening.mp4 from the site');
+  expect(await until(() => tv.evaluate(() => { const v = document.querySelector('#opening video'); return v && v.currentTime > 0.3; }), 15000), 'the opening video really plays');
   await tv.keyboard.press('Escape');
   expect(await until(async () => !(await visible(tv, '#opening'))), 'Esc closes it');
   expect(await until(() => tv.evaluate(() => !document.querySelector('#opening video')), 3000), 'closing stops the video (the player is removed)');
@@ -283,7 +285,7 @@ console.log('\n# The MC’s TV remote');
   expect((await text(mc, '#sec-remote')).includes('TV remote'), 'MC: the TV remote panel is there before the start');
   await mcClick(mc, 'Play the opening video');
   expect(await until(() => visible(tv, '#opening')), 'remote: the TV plays the opening video');
-  expect(await until(() => tv.evaluate(() => !!document.querySelector('#opening .tv-opening-empty, #opening video'))), 'remote: the opening layer is showing');
+  expect(await until(() => tv.evaluate(() => !!document.querySelector('#opening .tv-opening-empty, #opening video'))), 'remote: the opening video layer shows');
   await mcClick(mc, 'Play How to play');
   expect(await until(() => visible(tv, '#howto')), 'remote: the TV switches to How to play');
   expect(await until(() => tv.evaluate(() => !document.querySelector('#opening video, #opening .tv-opening-empty'))), 'remote: the opening video stops when How to play starts');
