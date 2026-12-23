@@ -325,3 +325,7 @@
   .mc-plan-row { grid-template-columns: minmax(0, 1fr); }
   .mc-plan-side { justify-content: flex-start; }
 }
+
+/* TV remote: the screen switch above the video buttons */
+#sec-remote .label { display: block; margin: 18px 0 10px; }
+#sec-remote .panel-head + .label { margin-top: 4px; }

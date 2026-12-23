@@ -283,7 +283,7 @@ document.write('<link rel="icon" type="image/svg+xml" href="' + ForUntoUsAsset('
     const band = bandHtml(m);
     paint('band', band); $('band').hidden = !band;
     paint('sec-hunt', !m.started ? readyHtml(m) : m.ended ? endedHtml(m) : runningHtml(m));
-    paint('sec-remote', remoteHtml());
+    paint('sec-remote', remoteHtml(m));
     paint('sec-plan', planHtml(m));
     paint('sec-games', gamesHtml(m));
     paint('sec-clues', cluesHtml(m));
@@ -849,9 +849,18 @@ document.write('<link rel="icon" type="image/svg+xml" href="' + ForUntoUsAsset('
   // ----- TV remote -----
   // Plays the TV's videos from this phone. The TV needs one click or key press after it loads before a browser
   // lets it play sound; it shows a reminder until then.
-  function remoteHtml() {
+  const HAS_WELCOME = !!(window.FOR_UNTO_US_CONFIG || {}).welcome;
+  function remoteHtml(m) {
     const msg = ui.remoteMsg;
-    return '<div class="panel-head"><h2 class="panel-title" id="remote-h">TV remote</h2></div>' +
+    // Before the start the TV shows the welcome until the MC moves it on to the hunt's join screen.
+    const scr = S.tvScreen(m.t) === 'hunt' || !HAS_WELCOME ? 'hunt' : 'welcome';
+    const screenBtn = (which, label) => '<button class="btn ' + (scr === which ? 'btn--primary' : 'btn--secondary') + ' btn--sm" type="button" data-act="tv-screen" data-which="' + which +
+      '" aria-pressed="' + (scr === which) + '" data-key="tv-screen:' + which + '"' + (m.started ? ' disabled' : '') + '>' + label + '</button>';
+    const screens = !HAS_WELCOME ? '' :
+      '<span class="label">TV screen</span><div class="mc-buttons mc-remote-screens">' + screenBtn('welcome', '1 · Welcome') + screenBtn('hunt', '2 · The hunt (join and videos)') + '</div>' +
+      '<p class="mc-note">' + (m.started ? 'The hunt has started, so the TV shows the race.' : scr === 'welcome' ? 'The TV shows the party’s welcome. Move on to the hunt screen when it’s time to join.' : 'The TV shows the hunt’s join screen with the two video buttons.') + '</p>' +
+      '<span class="label">Videos</span>';
+    return '<div class="panel-head"><h2 class="panel-title" id="remote-h">TV remote</h2></div>' + screens +
       '<div class="mc-buttons">' +
         '<button class="btn btn--primary btn--sm" type="button" data-act="tv-video" data-what="opening" data-key="tv:opening">' + PLAY_ICON + 'Play the opening video</button>' +
         '<button class="btn btn--secondary btn--sm" type="button" data-act="tv-video" data-what="howto" data-key="tv:howto">' + PLAY_ICON + 'Play How to play</button>' +
@@ -941,6 +950,14 @@ document.write('<link rel="icon" type="image/svg+xml" href="' + ForUntoUsAsset('
         ui.focusNext = 'game-clear';
         await S.announceGame(host, min * 60000, gameTitle(host));
         announce('Game led by ' + host + (min ? ' starts in ' + min + ' minute' + (min > 1 ? 's' : '') : ' is on now') + ' on the TV and phones.');
+        render();
+        return;
+      }
+      case 'tv-screen': {
+        const which = el.dataset.which;
+        await S.setTvScreen(which);
+        ui.focusNext = 'tv-screen:' + which;
+        announce(which === 'welcome' ? 'The TV shows the welcome screen.' : 'The TV shows the hunt’s join screen.');
         render();
         return;
       }
