@@ -820,6 +820,7 @@ addEventListener('resize', fit); fit();
     layer.classList.remove('is-on');
     setTimeout(() => { if (!layer.classList.contains('is-on')) { layer.hidden = true; frame.textContent = ''; } }, 500);
   }
+  (window.TV_VIDEOS = window.TV_VIDEOS || {}).opening = { open, close, get on() { return !layer.hidden; } };
   document.addEventListener('click', ev => { if (ev.target.closest('[data-opening]')) open(); });
   addEventListener('keydown', ev => {
     if (ev.target && /^(INPUT|TEXTAREA)$/.test(ev.target.tagName)) return;
@@ -852,6 +853,7 @@ addEventListener('resize', fit); fit();
     layer.classList.remove('is-on');
     setTimeout(() => { if (!layer.classList.contains('is-on')) layer.hidden = true; }, 500);
   }
+  (window.TV_VIDEOS = window.TV_VIDEOS || {}).howto = { open, close, get on() { return !layer.hidden; } };
   document.addEventListener('click', ev => { if (ev.target.closest('[data-howto]')) open(); });
   layer.addEventListener('click', () => { if (v.muted) v.muted = false; });
   v.addEventListener('ended', close);
@@ -860,6 +862,33 @@ addEventListener('resize', fit); fit();
     if ((ev.key === 'h' || ev.key === 'H') && layer.hidden) { ev.preventDefault(); open(); }
     else if (ev.key === 'Escape' && !layer.hidden) { ev.preventDefault(); close(); }
   });
+})();
+</script>
+<div class="tv-remote-note" id="remote-note" hidden>Click this screen once so the MC’s phone can play videos with sound</div>
+<script>
+// The MC's TV remote: the MC console writes each press to meta/tvVideo, and this screen plays or stops the video.
+// Only presses made after this page opened count (a reload never replays an old one).
+(function () {
+  const S = window.StarStore, V = window.TV_VIDEOS || {};
+  if (!S || typeof S.tvVideoCmd !== 'function') return;
+  let seen;                                   // undefined until the game state first loads
+  S.subscribe(t => {
+    if (!S.loaded || !t) return;
+    const c = S.tvVideoCmd(t), id = c ? c.id : '';
+    if (seen === undefined) { seen = id; return; }
+    if (id === seen) return;
+    seen = id;
+    if (!c) return;
+    for (const k of Object.keys(V)) if (k !== c.what && V[k].on) V[k].close();
+    if (V[c.what]) V[c.what].open();
+  });
+  // Browsers play sound only after someone has clicked or pressed a key on the page: remind until then.
+  const note = document.getElementById('remote-note'), ua = navigator.userActivation;
+  if (ua && !ua.hasBeenActive) {
+    note.hidden = false;
+    const done = () => { note.hidden = true; removeEventListener('pointerdown', done, true); removeEventListener('keydown', done, true); };
+    addEventListener('pointerdown', done, true); addEventListener('keydown', done, true);
+  }
 })();
 </script>
 </body>

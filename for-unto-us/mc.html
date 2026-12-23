@@ -60,6 +60,7 @@ document.write('<link rel="icon" type="image/svg+xml" href="' + ForUntoUsAsset('
     confirm: null,          // { n, kind, act: 'release' | 'unrelease' }: the light confirmation showing
     pinFor: null, pinDraft: '', pinMsg: null,   // inline PIN reset
     overMsg: null,          // { text, cls } under the start-over buttons
+    remoteMsg: null,        // what the TV remote last sent
     ctl: null,              // the hunt control asking for a light confirmation: 'pause' | 'resume' | 'end' | 'reopen'
     focusNext: null,        // data-key to focus after the next paint
   };
@@ -181,6 +182,7 @@ document.write('<link rel="icon" type="image/svg+xml" href="' + ForUntoUsAsset('
       '<div class="mc-band" id="band" role="region" aria-label="The hunt is paused" hidden></div>' +
       '<div class="mc-stack" id="stack">' +
         '<section class="panel" id="sec-hunt" aria-labelledby="hunt-h"></section>' +
+        '<section class="panel" id="sec-remote" aria-labelledby="remote-h"></section>' +
         '<section class="panel" id="sec-plan" aria-labelledby="plan-h"></section>' +
         '<section class="panel" id="sec-games" aria-labelledby="games-h"></section>' +
         '<section class="panel" id="sec-clues" aria-labelledby="clues-h"></section>' +
@@ -245,8 +247,8 @@ document.write('<link rel="icon" type="image/svg+xml" href="' + ForUntoUsAsset('
   }
   function arrange(started) {
     // Before the start the roster matters most; once running, the clue controls do.
-    const want = started ? ['sec-hunt', 'sec-plan', 'sec-games', 'sec-clues', 'sec-players', 'sec-screens', 'sec-over']
-      : ['sec-hunt', 'sec-plan', 'sec-games', 'sec-players', 'sec-clues', 'sec-screens', 'sec-over'];
+    const want = started ? ['sec-hunt', 'sec-remote', 'sec-plan', 'sec-games', 'sec-clues', 'sec-players', 'sec-screens', 'sec-over']
+      : ['sec-hunt', 'sec-remote', 'sec-plan', 'sec-games', 'sec-players', 'sec-clues', 'sec-screens', 'sec-over'];
     const stack = $('stack');
     if ([...stack.children].map(e => e.id).join() !== want.join()) want.forEach(id => stack.appendChild($(id)));
   }
@@ -261,10 +263,10 @@ document.write('<link rel="icon" type="image/svg+xml" href="' + ForUntoUsAsset('
       paint('band', ''); $('band').hidden = true;
       paint('sec-hunt', '<h2 class="panel-title" id="hunt-h">The hunt</h2><p class="mc-ready">Connecting to the game…</p>');
       paint('sec-screens', screensHtml());
-      for (const id of ['sec-plan', 'sec-games', 'sec-clues', 'sec-players', 'sec-over']) $(id).hidden = true;
+      for (const id of ['sec-remote', 'sec-plan', 'sec-games', 'sec-clues', 'sec-players', 'sec-over']) $(id).hidden = true;
       return;
     }
-    for (const id of ['sec-games', 'sec-clues', 'sec-players', 'sec-over']) $(id).hidden = false;
+    for (const id of ['sec-remote', 'sec-games', 'sec-clues', 'sec-players', 'sec-over']) $(id).hidden = false;
     $('sec-plan').hidden = !SCHEDULE.length;
     if (ui.pinMsg && ui.pinMsg.until < now) ui.pinMsg = null;
     if (ui.pinFor && !S.player(t, ui.pinFor)) { ui.pinFor = null; ui.pinDraft = ''; }
@@ -281,6 +283,7 @@ document.write('<link rel="icon" type="image/svg+xml" href="' + ForUntoUsAsset('
     const band = bandHtml(m);
     paint('band', band); $('band').hidden = !band;
     paint('sec-hunt', !m.started ? readyHtml(m) : m.ended ? endedHtml(m) : runningHtml(m));
+    paint('sec-remote', remoteHtml());
     paint('sec-plan', planHtml(m));
     paint('sec-games', gamesHtml(m));
     paint('sec-clues', cluesHtml(m));
@@ -843,6 +846,21 @@ document.write('<link rel="icon" type="image/svg+xml" href="' + ForUntoUsAsset('
   }
 
   // ----- Screens -----
+  // ----- TV remote -----
+  // Plays the TV's videos from this phone. The TV needs one click or key press after it loads before a browser
+  // lets it play sound; it shows a reminder until then.
+  function remoteHtml() {
+    const msg = ui.remoteMsg;
+    return '<div class="panel-head"><h2 class="panel-title" id="remote-h">TV remote</h2></div>' +
+      '<div class="mc-buttons">' +
+        '<button class="btn btn--primary btn--sm" type="button" data-act="tv-video" data-what="opening" data-key="tv:opening">' + PLAY_ICON + 'Play the opening video</button>' +
+        '<button class="btn btn--secondary btn--sm" type="button" data-act="tv-video" data-what="howto" data-key="tv:howto">' + PLAY_ICON + 'Play How to play</button>' +
+        '<button class="btn btn--quiet btn--sm" type="button" data-act="tv-video" data-what="stop" data-key="tv:stop">Stop the video</button>' +
+      '</div>' +
+      (msg ? '<p class="mc-note" role="status">' + esc(msg) + '</p>' : '') +
+      '<p class="mc-note">The TV plays it full screen, over whatever it shows. After the TV page loads, click it (or press a key) once so it can play with sound.</p>';
+  }
+
   function screensHtml() {
     return '<h2 class="panel-title" id="screens-h">Screens</h2>' +
       '<div class="mc-links">' +
@@ -923,6 +941,14 @@ document.write('<link rel="icon" type="image/svg+xml" href="' + ForUntoUsAsset('
         ui.focusNext = 'game-clear';
         await S.announceGame(host, min * 60000, gameTitle(host));
         announce('Game led by ' + host + (min ? ' starts in ' + min + ' minute' + (min > 1 ? 's' : '') : ' is on now') + ' on the TV and phones.');
+        render();
+        return;
+      }
+      case 'tv-video': {
+        const what = el.dataset.what;
+        await S.tvVideo(what);
+        ui.remoteMsg = 'Sent to the TV: ' + (what === 'stop' ? 'stop the video.' : what === 'opening' ? 'play the opening video.' : 'play How to play.');
+        announce(ui.remoteMsg);
         render();
         return;
       }

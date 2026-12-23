@@ -261,6 +261,39 @@ console.log('\n# TV: videos and the painting gallery');
   await ctx.close();
 }
 
+// =====================================================================
+console.log('\n# The MC’s TV remote');
+{
+  const { ctx, tv, mc } = await party();
+  expect(await visible(tv, '#remote-note'), 'TV: before anyone clicks it, a reminder asks for one click (for sound)');
+  await tv.mouse.click(5, 5);
+  expect(await until(async () => !(await visible(tv, '#remote-note'))), 'TV: one click and the reminder goes');
+  expect((await text(mc, '#sec-remote')).includes('TV remote'), 'MC: the TV remote panel is there before the start');
+  await mcClick(mc, 'Play the opening video');
+  expect(await until(() => visible(tv, '#opening')), 'remote: the TV plays the opening video');
+  expect(await until(() => tv.evaluate(() => /fBB39PFaQXU/.test((document.querySelector('#opening iframe') || {}).src || ''))), 'remote: it is the YouTube video');
+  await mcClick(mc, 'Play How to play');
+  expect(await until(() => visible(tv, '#howto')), 'remote: the TV switches to How to play');
+  expect(await until(() => tv.evaluate(() => !document.querySelector('#opening iframe'))), 'remote: the opening video stops when How to play starts');
+  expect(await until(() => tv.evaluate(() => { const v = document.getElementById('howto-video'); return !v.paused; })), 'remote: How to play is playing');
+  await mcClick(mc, 'Stop the video');
+  expect(await until(async () => !(await visible(tv, '#howto')) && !(await visible(tv, '#opening'))), 'remote: Stop closes the video');
+  // A press made before the TV opened is not replayed.
+  await mcClick(mc, 'Play How to play');
+  await until(() => visible(tv, '#howto'));
+  await tv.reload(); await tv.waitForTimeout(1500);
+  expect(!(await visible(tv, '#howto')) && !(await visible(tv, '#opening')), 'remote: a reloaded TV does not replay the last press');
+  await mcClick(mc, 'Play the opening video');
+  expect(await until(() => visible(tv, '#opening')), 'remote: the reloaded TV still takes new presses');
+  // Over the race screen and a game too.
+  await mcClick(mc, 'Stop the video');
+  await mcClick(mc, 'Start the hunt');
+  await mc.evaluate(() => StarStore.announceGame('Adam', 0, 'Rock Paper Scissors'));
+  await mcClick(mc, 'Play How to play');
+  expect(await until(() => tv.evaluate(() => { const e = document.elementFromPoint(960, 540); return !!(e && e.closest('#howto')); })), 'remote: the video plays on top of the race and game screens');
+  await ctx.close();
+}
+
 await browser.close();
 site.close();
 console.log(`\n${failures ? 'FAILED' : 'PASSED'}: ${passes} checks passed, ${failures} failed.`);
