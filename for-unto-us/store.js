@@ -651,11 +651,12 @@
     }));
   }
 
-  // ----- Minute to Win It games: an announcement only, the hunt goes on (Pause is what freezes it) -----
-  // The game the MC announced: { host, title, at, startsAt, left (ms to go, 0 once on), on }, or null. now defaults to Date.now().
+  // ----- Minute to Win It games: a countdown, then the game (the MC console pauses the hunt when it starts) -----
+  // The game the MC announced: { host, title, at, startsAt, left (ms to go, 0 once on), on }, or null. Null once the
+  // hunt has ended, so a game left announced never covers the results. now defaults to Date.now().
   function game(t, now) {
-    const g = metaOf(t).game;
-    if (!g || !g.host) return null;
+    const m = metaOf(t), g = m.game;
+    if (!g || !g.host || m.ended) return null;
     if (now == null) now = Date.now();
     const at = +g.at || now, startsAt = at + Math.max(0, +g.delay || 0);
     return { host: String(g.host), title: g.title ? String(g.title) : '', at, startsAt, left: Math.max(0, startsAt - now), on: now >= startsAt };
@@ -904,7 +905,7 @@
     if (!m.startedAt) return { refuse: 'not-started' };
     if (m.ended) return { skip: true };
     const early = !players(g).every(p => p.finishedAt);
-    return { body: { ended: { at: SERVER_TIME, early }, paused: null, pausedTotal: pausedSoFar(m, Date.now()), reveal: null } };
+    return { body: { ended: { at: SERVER_TIME, early }, paused: null, pausedTotal: pausedSoFar(m, Date.now()), reveal: null, game: null } };
   }, true);
   // MC: undo the end (and take the reveal off the TV). The time it stood ended counts as paused, so the clock goes on
   // from where it stopped.

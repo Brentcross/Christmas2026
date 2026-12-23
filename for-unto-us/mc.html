@@ -334,7 +334,8 @@ document.write('<link rel="icon" type="image/svg+xml" href="' + ForUntoUsAsset('
     const marks = [];                                   // what really happened: { i, at, what }
     const ai = Math.max(0, SCHEDULE.findIndex(x => x.start));
     if (st) marks.push({ i: ai, at: st, what: 'Start' });
-    SCHEDULE.forEach((x, i) => { if (x.lead && log[x.lead]) marks.push({ i, at: log[x.lead], what: x.lead + '’s game' }); });
+    // Only games since tonight's start count: one from a rehearsal (before Clear progress) must not move the evening.
+    SCHEDULE.forEach((x, i) => { if (st && x.lead && log[x.lead] >= st) marks.push({ i, at: log[x.lead], what: x.lead + '’s game' }); });
     marks.sort((a, b) => a.i - b.i);
     const base = dayStart(marks.length ? marks[0].at : m.now);
     const planned = i => base + hm(SCHEDULE[i].at) * 60000;

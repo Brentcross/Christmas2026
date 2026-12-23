@@ -1,0 +1,267 @@
+#!/usr/bin/env node
+// Tests for the party features added on top of the hunt: Minute to Win It games (MC, TV and phones, the
+// automatic pause), the MC's schedule guide, the TV's opening video and how-to buttons, and the race screen's
+// painting gallery. Demo mode only (one browser, screens linked by BroadcastChannel) with the sample hunt, so
+// no real database is touched and no real clue is needed.
+//
+//   node tools/features-test.mjs
+//
+// Needs `playwright` importable from the repo (symlink a node_modules folder into the repo root; never commit
+// it) and Chromium: CHROMIUM=/path/to/chrome, or Playwright's own.
+import http from 'node:http';
+import { readFile } from 'node:fs/promises';
+import { join, dirname, resolve, extname } from 'node:path';
+import { fileURLToPath } from 'node:url';
+
+const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..');
+const SEALED = join(ROOT, 'tools/fixtures/sample-hunt.sealed.js');
+const PASS = 'test-passphrase';
+const CODES = ['5NXEFS', 'HS9XEN', 'KPYUPH', 'RQR45W'];
+
+let failures = 0, passes = 0;
+function expect(cond, msg) {
+  if (cond) passes++; else failures++;
+  console.log(`${cond ? 'ok  ' : 'FAIL'} ${msg}`);
+  return !!cond;
+}
+const wait = ms => new Promise(r => setTimeout(r, ms));
+async function until(fn, ms = 6000) {
+  const t0 = Date.now();
+  while (Date.now() - t0 < ms) { try { if (await fn()) return true; } catch (e) { /* not yet */ } await wait(50); }
+  return false;
+}
+
+// ---------- the site, with the sample hunt and demo mode ----------
+const TYPES = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.jpg': 'image/jpeg', '.png': 'image/png',
+  '.svg': 'image/svg+xml', '.mp4': 'video/mp4', '.webm': 'video/webm', '.woff2': 'font/woff2', '.json': 'application/json' };
+const configText = (await readFile(join(ROOT, 'for-unto-us/config.js'), 'utf8')).replace(/firebaseUrl:\s*'[^']*'/, "firebaseUrl: ''");
+const sealedText = await readFile(SEALED, 'utf8');
+const site = http.createServer(async (req, res) => {
+  const p = decodeURIComponent(new URL(req.url, 'http://x').pathname);
+  if (p === '/for-unto-us/config.js') { res.writeHead(200, { 'Content-Type': 'text/javascript' }); return res.end(configText); }
+  if (p === '/for-unto-us/hunt.sealed.js') { res.writeHead(200, { 'Content-Type': 'text/javascript' }); return res.end(sealedText); }
+  try {
+    const f = p.endsWith('/') ? p + 'index.html' : p, b = await readFile(join(ROOT, f));
+    res.writeHead(200, { 'Content-Type': TYPES[extname(f)] || 'application/octet-stream' }); res.end(b);
+  } catch { res.writeHead(404); res.end(); }
+});
+await new Promise(r => site.listen(0, '127.0.0.1', r));
+const BASE = `http://127.0.0.1:${site.address().port}/for-unto-us/`;
+
+const { chromium } = await import('playwright');
+const browser = await chromium.launch(process.env.CHROMIUM ? { executablePath: process.env.CHROMIUM } : {});
+
+async function party({ clock } = {}) {
+  const ctx = await browser.newContext({ viewport: { width: 1920, height: 1080 }, timezoneId: 'America/Denver' });
+  if (clock) await ctx.clock.install({ time: clock });
+  // Nothing may leave 127.0.0.1 (YouTube is stubbed: the iframe's address is what is checked).
+  await ctx.route(u => new URL(u).hostname !== '127.0.0.1', r => r.fulfill({ status: 204, body: '' }));
+  ctx.on('page', p => {
+    p.on('dialog', d => d.accept(d.type() === 'prompt' ? 'CLEAR' : undefined));
+    p.on('pageerror', e => expect(false, `page error on ${new URL(p.url()).pathname}: ${e.message}`));
+  });
+  const open = async (path, size) => { const pg = await ctx.newPage(); if (size) await pg.setViewportSize(size); await pg.goto(BASE + path); return pg; };
+  const tv = await open('tv.html');
+  const mc = await open('mc.html', { width: 1280, height: 900 });
+  await mc.fill('#pass', PASS); await mc.click('button[type=submit]');
+  await mc.waitForSelector('#sec-games', { timeout: 15000 });
+  const phone = async (name, pin) => {
+    const pg = await open('', { width: 390, height: 844 });
+    await pg.getByRole('button', { name: 'Play solo' }).click();
+    await pg.fill('input[name=name]', name); await pg.fill('input[name=pin]', pin);
+    await pg.getByRole('button', { name: 'Join the hunt' }).click();
+    await pg.waitForTimeout(400);
+    return pg;
+  };
+  const meta = () => mc.evaluate(() => (StarStore.tree && StarStore.tree.meta) || {});
+  return { ctx, tv, mc, phone, meta, open };
+}
+const text = (pg, sel) => pg.evaluate(s => { const e = document.querySelector(s); return e ? e.textContent.replace(/\s+/g, ' ').trim() : null; }, sel);
+const visible = (pg, sel) => pg.evaluate(s => { const e = document.querySelector(s); if (!e || e.hidden) return false;
+  const r = e.getBoundingClientRect(), st = getComputedStyle(e); return r.width > 0 && r.height > 0 && st.visibility !== 'hidden' && st.display !== 'none' && +st.opacity > 0; }, sel);
+// What a tap in the middle of the screen would land on.
+const onTop = (pg, sel) => pg.evaluate(s => { const e = document.elementFromPoint(innerWidth / 2, innerHeight / 2); return !!(e && e.closest(s)); }, sel);
+const mcClick = (mc, name) => mc.getByRole('button', { name, exact: true }).first().click();
+
+// =====================================================================
+console.log('\n# Minute to Win It');
+{
+  const { ctx, tv, mc, phone, meta } = await party();
+  const P = await phone('Ryan', '1111');
+  await mcClick(mc, 'Start the hunt');
+  expect(await until(async () => (await meta()).startedAt), 'the hunt starts');
+
+  // The MC's rows name each game from the schedule.
+  const rows = await text(mc, '#sec-games');
+  expect(rows.includes('Thread Cheerios on a string') && rows.includes('Led by Ryan') && rows.includes('Rock Paper Scissors') && rows.includes('Led by Adam'),
+    'MC: each host row shows its game from the schedule');
+
+  // Announced in 2 minutes: a countdown banner, not a lock.
+  await mc.locator('[data-key="game:Adam:2"]').click();
+  expect(await until(async () => (await meta()).game), 'MC: "In 2 min" writes the announcement');
+  expect(await until(() => visible(tv, '#v-game')), 'TV: the countdown banner shows');
+  expect(!(await tv.evaluate(() => document.getElementById('v-game').classList.contains('is-full'))), 'TV: with 2 minutes to go it is a banner, not full screen');
+  expect(/^[12]:[0-5]\d$/.test(await text(tv, '#gm-count')), 'TV: the countdown reads m:ss: ' + await text(tv, '#gm-count'));
+  expect((await text(tv, '#gm-note')).includes('Rock Paper Scissors · Adam is leading it.'), 'TV: names the game and who leads it');
+  expect(await until(() => visible(P, '#game-bar')), 'phone: the countdown bar shows');
+  expect(!(await visible(P, '#game-layer')), 'phone: no lock yet, the hunt goes on during the countdown');
+  expect(!(await meta()).paused, 'the hunt is not paused during the countdown');
+  expect((await text(mc, '#game-line')).startsWith('Next game starts in'), 'MC: shows the countdown');
+
+  // Started now: everyone locked, the hunt paused.
+  await mcClick(mc, 'Start it now');
+  expect(await until(async () => (await meta()).paused), 'the hunt pauses by itself when the game starts');
+  expect(await until(() => tv.evaluate(() => document.getElementById('v-game').classList.contains('is-live'))), 'TV: full-screen game time');
+  expect((await text(tv, '#gm-title')) === 'Everyone, it’s game time!', 'TV: "Everyone, it’s game time!"');
+  expect(await until(() => visible(P, '#game-layer')), 'phone: the game screen covers the app');
+  expect(await onTop(P, '#game-layer'), 'phone: a tap lands on the game screen, not on the hunt');
+  expect((await P.locator('#game-layer button').count()) === 0, 'phone: the game screen has no button to close it');
+  // A reload keeps the lock.
+  await P.reload(); await P.waitForTimeout(800);
+  expect(await until(() => visible(P, '#game-layer')), 'phone: still locked after a reload');
+  // Typing a code under the lock does nothing.
+  const solvedBefore = await mc.evaluate(() => JSON.stringify(StarStore.tree.players));
+  await P.keyboard.type(CODES[0]); await P.keyboard.press('Enter'); await P.waitForTimeout(500);
+  expect(await mc.evaluate(() => JSON.stringify(StarStore.tree.players)) === solvedBefore, 'phone: no progress while the game is on');
+
+  // The schedule says when it really started.
+  expect(await until(async () => /Rock Paper Scissors.*Started \d/.test(await text(mc, '#sec-plan'))), 'MC schedule: Adam’s row says when the game started');
+
+  // Game over: everything back.
+  await mcClick(mc, 'Game over: resume the hunt');
+  expect(await until(async () => { const m = await meta(); return !m.game && !m.paused; }), 'Game over clears the game and resumes the hunt');
+  expect(await until(async () => !(await visible(tv, '#v-game'))), 'TV: the game screen goes');
+  expect(await until(async () => !(await visible(P, '#game-layer')) && !(await visible(P, '#game-bar'))), 'phone: unlocked, no bar');
+  expect(Object.keys((await meta()).gameLog || {}).includes('h_Adam'), 'a game that happened stays in the log (for the schedule)');
+
+  // The last 10 seconds of a countdown go full screen, then the game starts by itself.
+  await mc.evaluate(() => StarStore.announceGame('Brent', 13000, 'Bottle flipping'));
+  expect(await until(() => visible(P, '#game-bar')) && !(await visible(P, '#game-layer')), 'phone: 13 s out, just the bar');
+  expect(await until(() => visible(P, '#game-layer'), 8000), 'phone: the last 10 seconds take the whole screen');
+  expect(/^\d{1,2}$/.test(await text(P, '#game-layer-count')), 'phone: counts down the last seconds: ' + await text(P, '#game-layer-count'));
+  expect(await until(() => tv.evaluate(() => document.getElementById('v-game').classList.contains('is-full')), 3000), 'TV: the last 10 seconds are full screen');
+  expect(await until(async () => (await meta()).paused, 15000), 'when the countdown runs out, the hunt pauses by itself');
+
+  // Resumed by hand during the game: it stays resumed (the auto-pause happens once per game).
+  await mc.evaluate(() => StarStore.resume());
+  await wait(2500);
+  expect(!(await meta()).paused, 'a manual resume during the game is not undone');
+  await mcClick(mc, 'Game over: resume the hunt');
+  expect(await until(async () => !(await meta()).game), 'game cleared');
+
+  // Cancelled during the countdown: it never happened, so it leaves no trace in the log.
+  await mc.locator('[data-key="game:Mom:5"]').click();
+  expect(await until(async () => (await meta()).game), 'Mom’s game announced');
+  await mcClick(mc, 'Cancel');
+  expect(await until(async () => { const m = await meta(); return !m.game && !Object.keys(m.gameLog || {}).includes('h_Mom'); }), 'Cancel takes it off and out of the log');
+  expect(await until(async () => !(await visible(P, '#game-bar'))), 'phone: the bar goes on Cancel');
+
+  // Clearing progress clears the games and the log too.
+  await mc.locator('[data-key="game:Ryan:0"]').click();
+  expect(await until(async () => (await meta()).game), 'Ryan’s game on');
+  await mc.evaluate(() => StarStore.clearProgress());
+  expect(await until(async () => { const m = await meta(); return !m.game && !m.gameLog && !m.startedAt; }), 'Clear progress clears the game and the game log');
+
+  // A game left on when the hunt ends must not cover the results.
+  await mcClick(mc, 'Start the hunt');
+  await until(async () => (await meta()).startedAt);
+  await mc.evaluate(() => StarStore.announceGame('Adam', 0, 'Rock Paper Scissors'));
+  await until(async () => (await meta()).paused);
+  await mc.evaluate(() => StarStore.resume());
+  await until(async () => !(await meta()).paused);
+  await mc.evaluate(() => StarStore.endGame());
+  expect(await until(async () => (await meta()).ended), 'the hunt ends with the game still announced');
+  await wait(1500);
+  expect(!(await visible(P, '#game-layer')), 'phone: after the end, a left-over game no longer locks the phone');
+  expect(!(await visible(tv, '#v-game')), 'TV: after the end, a left-over game no longer covers the results');
+  await ctx.close();
+}
+
+// =====================================================================
+console.log('\n# Tonight’s schedule (a guide only)');
+{
+  // The party day, 4:06 pm: the hunt starts a minute late.
+  const { ctx, mc, meta } = await party({ clock: new Date('2026-12-24T16:00:00-07:00') });
+  const plan = () => text(mc, '#sec-plan');
+  expect((await plan()).includes('4:05') && (await plan()).includes('Introduce the theme'), 'before the start: the planned times');
+  await ctx.clock.setSystemTime(new Date('2026-12-24T16:06:00-07:00'));
+  await mcClick(mc, 'Start the hunt');
+  expect(await until(async () => (await meta()).startedAt), 'started at 4:06');
+  await ctx.clock.runFor(2000);
+  expect(await until(async () => /4:06\s*PM–4:21\s*PM\s*Introduce the theme/.test(await plan())), 'the theme row moves to 4:06–4:21');
+  expect(/4:36\s*PM–4:51\s*PM\s*Thread Cheerios/.test(await plan()), 'everything after it moves a minute too (Cheerios 4:36)');
+  expect(!(await meta()).paused && !(await meta()).game, 'the schedule never pauses or announces anything');
+  // Ryan's game really starts at 4:50, 15 minutes late: what follows it moves 15 minutes.
+  await ctx.clock.setSystemTime(new Date('2026-12-24T16:50:00-07:00'));
+  await mc.evaluate(() => StarStore.announceGame('Ryan', 0, 'Thread Cheerios on a string'));
+  await ctx.clock.runFor(2000);
+  expect(await until(async () => /4:50\s*PM–5:05\s*PM\s*Thread Cheerios/.test(await plan())), 'Ryan’s row moves to when his game really started');
+  expect(/5:15\s*PM–5:30\s*PM\s*Riddle clues 3 and 4/.test(await plan()), 'the rows after it move with it (clues 3 and 4 at 5:15)');
+  expect(/4:21\s*PM–4:36\s*PM\s*Riddle clues 1 and 2/.test(await plan()), 'the rows before it keep the start’s timing');
+  await ctx.close();
+}
+{
+  // A rehearsal the day before left a game in the log (no "Clear progress" afterwards).
+  const { ctx, mc, meta } = await party({ clock: new Date('2026-12-23T15:00:00-07:00') });
+  await mc.evaluate(() => StarStore.announceGame('Ryan', 0, 'Thread Cheerios on a string'));
+  await until(async () => (await meta()).game);
+  await mc.evaluate(() => StarStore.clearGame());
+  await until(async () => !(await meta()).game);
+  // The party: started at 4:06 the next day.
+  await ctx.clock.setSystemTime(new Date('2026-12-24T16:06:00-07:00'));
+  await mcClick(mc, 'Start the hunt');
+  await until(async () => (await meta()).startedAt);
+  await ctx.clock.runFor(2000);
+  const p = await text(mc, '#sec-plan');
+  expect(/4:36\s*PM–4:51\s*PM\s*Thread Cheerios/.test(p), 'a game from an earlier day does not move tonight’s schedule (Cheerios still 4:36)');
+  expect(/5:01\s*PM–5:16\s*PM\s*Riddle clues 3 and 4/.test(p), 'tonight’s rows follow tonight’s start (clues 3 and 4 at 5:01)');
+  await ctx.close();
+}
+
+// =====================================================================
+console.log('\n# TV: videos and the painting gallery');
+{
+  const { ctx, tv, mc, phone, meta } = await party();
+  // Opening video (O) and how to play (H) on the home screen.
+  await tv.keyboard.press('o');
+  expect(await until(() => visible(tv, '#opening')), 'O opens the opening video');
+  const src = await tv.evaluate(() => { const f = document.querySelector('#opening iframe'); return f ? f.src : ''; });
+  expect(/youtube(-nocookie)?\.com\/embed\/fBB39PFaQXU/.test(src), 'it plays the YouTube video: ' + src.split('?')[0]);
+  await tv.keyboard.press('Escape');
+  expect(await until(async () => !(await visible(tv, '#opening'))), 'Esc closes it');
+  expect(await until(() => tv.evaluate(() => !document.querySelector('#opening iframe')), 3000), 'closing stops the video (the player is removed)');
+  await tv.keyboard.press('h');
+  expect(await until(() => visible(tv, '#howto')), 'H opens How to play');
+  expect(/media\/how-to-play\.(mp4|webm)/.test(await tv.evaluate(() => document.getElementById('howto-video').currentSrc || document.getElementById('howto-video').src)), 'it plays the how-to video');
+  await tv.keyboard.press('Escape');
+  expect(await until(async () => !(await visible(tv, '#howto'))), 'Esc closes How to play');
+  expect(await tv.evaluate(() => !document.querySelector('.js-url') && !/brentcross\.github\.io/.test(document.body.innerText)), 'the home screen shows no web address, only the QR code');
+
+  // The race screen's gallery.
+  await phone('Ryan', '1111');
+  await mcClick(mc, 'Start the hunt');
+  await until(async () => (await meta()).startedAt);
+  expect(await until(() => visible(tv, '#r-art')), 'race screen: the painting shows in the right column');
+  expect(await until(() => tv.evaluate(() => { const i = document.querySelector('#r-art .tv-rail-slide.is-on img'); return i && i.complete && i.naturalWidth > 0; })), 'the painting has loaded');
+  expect(/Luke 2:7/.test(await text(tv, '#r-art')), 'it starts at the Nativity, with Luke 2:7');
+  const files = await tv.evaluate(() => fetch(document.querySelector('#r-art img').src).then(r => r.ok));
+  expect(files, 'its file is served');
+  // Every painting in the rotation is there.
+  const all = ['04c3974e', 'b630017e', '122088ab', '2ce06be0', '6f9df7cd', '12499235', '2a155c5b', 'f079298c'];
+  const ok = await tv.evaluate(list => Promise.all(list.map(f => fetch('art/' + f + '.jpg').then(r => r.ok))), all);
+  expect(ok.every(Boolean), 'all 8 paintings in the rotation exist');
+  // Two opened clues need the room: the gallery steps aside, and both codes show.
+  await mc.evaluate(() => StarStore.release(2, 'open', { code: 'AAAA11', hide: 'Behind the mirror', title: 'The glass' }));
+  await mc.evaluate(() => StarStore.release(3, 'open', { code: 'BBBB22', hide: 'Under the bench', title: 'Music' }));
+  expect(await until(async () => { const t = await text(tv, '#r-opened'); return t.includes('AAAA11') && t.includes('BBBB22'); }), 'both opened codes show');
+  expect(await until(async () => !(await visible(tv, '#r-art'))), 'the gallery steps aside for them');
+  // Taken back: the gallery returns.
+  await mc.evaluate(() => StarStore.unrelease ? Promise.all([StarStore.unrelease(2, 'open'), StarStore.unrelease(3, 'open')]) : null);
+  if (await mc.evaluate(() => !!StarStore.unrelease)) expect(await until(() => visible(tv, '#r-art')), 'with the clues taken back, the gallery returns');
+  await ctx.close();
+}
+
+await browser.close();
+site.close();
+console.log(`\n${failures ? 'FAILED' : 'PASSED'}: ${passes} checks passed, ${failures} failed.`);
+process.exit(failures ? 1 : 0);
