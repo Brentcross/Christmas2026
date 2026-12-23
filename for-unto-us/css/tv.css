@@ -387,9 +387,4 @@ html.tv-page, html.tv-page body { height: 100%; margin: 0; overflow: hidden; bac
 .tv-welcome-list .what { display: block; font: 500 27px/1.3 var(--sans); color: var(--ink); }
 .tv-welcome-list .who { display: block; margin-top: 2px; font: 400 20px/1.3 var(--sans); color: var(--ink-3); }
 
-/* The opening video kept on the TV computer: a quiet button under the video buttons */
-.tv-local-video { margin-top: 18px; display: flex; flex-wrap: wrap; align-items: baseline; gap: 6px 18px; }
-.tv-local-btn { font: 400 18px/1.4 var(--sans); color: var(--ink-3); text-decoration: underline; text-underline-offset: 4px; cursor: pointer; }
-.tv-local-btn:hover, .tv-local-btn:focus-within { color: var(--ink); }
-.tv-local-status { font: 400 18px/1.4 var(--sans); color: var(--ink-3); }
 .tv-opening-empty .how { font: 400 1.4vw/1.4 var(--sans); color: var(--ink-3); }
