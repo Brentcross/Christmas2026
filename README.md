@@ -93,7 +93,7 @@ FOR_UNTO_US_RELEASE=1 node tools/seal-test.mjs         # before deploying (with 
 node tools/store-test.mjs                              # the game state, against a stand-in for Firebase
 node tools/for-unto-us-test.mjs [screenshot folder]    # the whole race, end to end (needs FOR_UNTO_US_PASSPHRASE)
 node tools/features-test.mjs                           # Minute to Win It, the schedule, the TV videos, remote and paintings (demo mode)
-- `node tools/crowd-test.mjs [phones]`: many phones (default 40) join at once and play the whole sample hunt at the same time, against a local stand-in for the database. It checks that no sign-up is lost or doubled, that codes and tasks work for everyone at once, and that a reloaded phone or a team's second phone shows its own player. It also reports how many live connections the night needs.
+node tools/crowd-test.mjs [phones]                     # 40 phones (or [phones]) join and play the sample hunt at once
 ```
 
 - `seal-test.mjs` checks that every card opens only its own part, wrong codes and passphrases open nothing, no secret text is readable in the sealed file, and the browser opens exactly what the tool sealed.
