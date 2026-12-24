@@ -829,6 +829,10 @@ document.write('<link rel="icon" type="image/svg+xml" href="' + ForUntoUsAsset('
     if (a.role === 'team' && !members.length) return bad('List at least one member.', form.members);
     if (a.role === 'join' && !a.team) return bad('There’s no team to join yet.');
     if (a.role === 'join' && !name) return bad('Type their name.', form.name);
+    // A name already used would merge two people in the game lists (and confuse sign-in): ask for another.
+    const taken = n => { n = n.toLowerCase(); return S.players(S.tree).some(p => p.name.toLowerCase() === n) || S.people(S.tree).some(x => x.name.toLowerCase() === n); };
+    const clash = [name].concat(a.role === 'team' ? members : []).find(taken) || (a.role === 'team' && members.find((x, i) => members.findIndex(y => y.toLowerCase() === x.toLowerCase()) !== i));
+    if (clash) return bad('“' + clash + '” is already in the game. Add something to tell them apart, like “' + clash + ' B.”', form.name);
     btn.disabled = true;
     let msg;
     try {

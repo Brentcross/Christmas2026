@@ -985,19 +985,21 @@
     return write('set', 'players/' + id + '/members', p.members.concat(name), once());
   }
   // Everyone who plays the games, one by one: solo players, each member of a team on their own (a team with no
-  // members listed counts as its name), then spectators. Names are trimmed; the same name twice counts once.
+  // members listed counts as its name), then spectators. Two people with the same name both stay in; each gets
+  // the team it plays for after its name, "Sam (Shepherds)", or a number when that doesn't tell them apart.
   function people(t) {
-    const out = [], seen = new Set();
-    const add = (name, from) => {
-      name = String(name || '').trim();
-      const k = name.toLowerCase();
-      if (name && !seen.has(k)) { seen.add(k); out.push({ name, from }); }
-    };
+    const out = [];
+    const add = (name, from) => { name = String(name || '').trim(); if (name) out.push({ name, from }); };
     for (const p of players(t).sort((a, b) => (a.createdAt || 0) - (b.createdAt || 0))) {
       if (p.team && p.members.length) p.members.forEach(m => add(m, p.name));
-      else add(p.name, p.team ? p.name : '');
+      else add(p.name, '');
     }
-    for (const x of spectators(t)) add(x.name, 'spectator');
+    for (const x of spectators(t)) add(x.name, '');
+    const count = {}, key = n => n.toLowerCase();
+    for (const x of out) count[key(x.name)] = (count[key(x.name)] || 0) + 1;
+    for (const x of out) if (count[key(x.name)] > 1 && x.from) x.name += ' (' + x.from + ')';
+    const seen = {};
+    for (const x of out) { const k = key(x.name); seen[k] = (seen[k] || 0) + 1; if (seen[k] > 1) x.name += ' ' + seen[k]; }
     return out;
   }
   // A fair shuffle (Fisher–Yates with crypto randomness where there is one).

@@ -411,6 +411,17 @@ console.log('\n# Add someone, spectators, and the games’ random lists');
   expect(odd, 'with an odd number, one person sits round 1 out');
   await mc.click('[data-key="list-show:Adam"]');
   expect(await until(async () => (await text(tv, '#v-lineup')).includes('sits this round out')), 'TV: the one who sits out is shown');
+  // The MC can't add a name that's already in the game.
+  if (!(await mc.evaluate(() => document.getElementById('mc-add').open))) await mc.click('#mc-add summary');
+  await mc.check('#mc-add input[name=role][value=spectator]');
+  await mc.fill('#mc-add input[name=name]', 'winter');
+  await mc.click('#mc-add button[type=submit]');
+  expect(await until(async () => (await text(mc, '#add-fb')).includes('already in the game')) &&
+    await mc.evaluate(() => !StarStore.spectators(StarStore.tree).some(x => x.name === 'winter')), 'MC: a name already in the game is refused');
+  // Two real people with the same name (a phone's team can list anyone): both stay in the lists, told apart.
+  await mc.evaluate(() => StarStore.addPlayer({ name: 'Cousins', team: true, members: ['Ellie', 'Max'], pin: '4321' }));
+  expect(await until(() => mc.evaluate(() => { const n = StarStore.people(StarStore.tree).map(x => x.name); return n.includes('Ellie') && n.includes('Ellie (Cousins)') && n.includes('Max'); })),
+    'two people named Ellie both stay in the game lists ("Ellie" and "Ellie (Cousins)")');
   await mc.locator('[data-key^="spec-rm:"]').first().click();
   expect(await until(() => mc.evaluate(() => StarStore.spectators(StarStore.tree).length === 1)), 'MC: a spectator can be removed');
   await ctx.close();
