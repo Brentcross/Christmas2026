@@ -382,7 +382,7 @@ console.log('\n# Add someone, spectators, and the games’ random lists');
   await mc.click('[data-key="list-shuffle:Brent"]');
   await until(() => mc.evaluate(() => !!StarStore.lineup(StarStore.tree, 'Brent')));
   const order = await mc.evaluate(() => StarStore.lineup(StarStore.tree, 'Brent'));
-  expect(order.kind === 'order' && order.names.slice().sort().join(', ') === people, 'Brent’s list: everyone once, in a shuffled order: ' + order.names.join(', '));
+  expect(order.kind === 'knockout' && order.names.slice().sort().join(', ') === people, 'Brent’s list: everyone once, in a shuffled order: ' + order.names.join(', '));
   const orders = new Set([order.names.join()]);
   for (let i = 0; i < 4; i++) { await mc.click('[data-key="list-shuffle:Brent"]'); await mc.waitForTimeout(150); orders.add(await mc.evaluate(() => StarStore.lineup(StarStore.tree, 'Brent').names.join())); }
   expect(orders.size >= 4, 'Reshuffle gives a new order (' + orders.size + ' different of 5)');
@@ -423,6 +423,58 @@ console.log('\n# Add someone, spectators, and the games’ random lists');
   expect(await until(() => mc.evaluate(() => { const n = StarStore.people(StarStore.tree).map(x => x.name); return n.includes('Ellie') && n.includes('Ellie (Cousins)') && n.includes('Max'); })),
     'two people named Ellie both stay in the game lists ("Ellie" and "Ellie (Cousins)")');
   await mc.locator('[data-key^="spec-rm:"]').first().click();
+
+  // Bottle flipping: knockout rounds down to 1st, 2nd and 3rd.
+  page_dialogs: {
+    await mc.click('[data-key="list-shuffle:Brent"]');   // round 1 from everyone now
+    await until(() => mc.evaluate(() => StarStore.lineup(StarStore.tree, 'Brent').knockout.current.index === 0));
+    await mc.click('[data-key="list-show:Brent"]');
+    expect(await until(async () => (await text(tv, '#v-lineup')).includes('Round 1')), 'TV: knockout round 1 on the TV');
+    const K = () => mc.evaluate(() => StarStore.lineup(StarStore.tree, 'Brent').knockout);
+    const mark = async keep => {
+      const k = await K(), r = k.current.index;
+      for (const [i, n] of k.current.names.entries()) {
+        if (k.current.marks[i] === keep.includes(n)) continue;   // pressing it again would clear the mark
+        await mc.click(`[data-key="flip:Brent:${r}:${i}:${keep.includes(n) ? 'y' : 'n'}"]`);
+        await until(async () => (await K()).current.marks[i] === keep.includes(n));
+      }
+      return K();
+    };
+    let k = await K();
+    const all = k.current.names.slice();
+    expect(await mc.locator('[data-key="ko-next:Brent"]').isDisabled(), 'Next round waits until everyone in the round is marked');
+    // TV shows a mark as soon as the MC presses it.
+    await mc.click(`[data-key="flip:Brent:0:0:y"]`);
+    expect(await until(() => tv.evaluate(() => document.querySelector('#ln-list li').classList.contains('is-made'))), 'TV: a “Made it” shows on the TV at once');
+    await mc.click(`[data-key="flip:Brent:0:0:y"]`);
+    expect(await until(async () => (await K()).current.marks[0] === null), 'pressing Made it again clears the mark');
+    k = await mark(all.slice(0, 5));
+    expect(k.needsNext && k.next.names.slice().sort().join() === all.slice(0, 5).sort().join(), 'round 1 marked: the next round is the 5 who made it');
+    await mc.click('[data-key="ko-next:Brent"]');
+    k = await K();
+    expect(k.current.label === 'Round 2' && k.current.names.length === 5, 'Next round: round 2 with 5, in a new random order');
+    expect(await until(async () => (await text(tv, '#v-lineup')).includes('Round 2 · 5 flipping')), 'TV: round 2 replaces round 1');
+    k = await mark([]);
+    expect(k.current.replay && (await text(mc, '#sec-games')).includes('Nobody made it: they all flip again'), 'nobody made it: the same people flip again');
+    await mc.click('[data-key="ko-next:Brent"]');
+    k = await mark(all.slice(0, 3));
+    await mc.click('[data-key="ko-next:Brent"]');
+    k = await mark([all[0]]);
+    expect(k.placed[1] === all[0] && k.next.from === 2 && (await text(mc, '#sec-games')).includes('Next: the flip-off for 2nd and 3rd'), '3 flip, 1 makes it: 1st is decided, the other 2 flip off for 2nd and 3rd');
+    await mc.click('[data-key="ko-next:Brent"]');
+    k = await K();
+    expect(k.current.label === 'Flip-off for 2nd and 3rd', 'the flip-off is labelled');
+    // A wrong mark, then Back a round and play it again.
+    k = await mark([all[2]]);
+    expect(k.done && k.placed[2] === all[2] && k.placed[3] === all[1], 'the flip-off decides 2nd and 3rd: done');
+    expect(await until(async () => (await text(tv, '#v-lineup')).includes('Our winners') && (await text(tv, '#v-lineup')).includes(all[0])), 'TV: the winners, 1st to 3rd');
+    await mc.click('[data-key="ko-undo:Brent"]');
+    k = await K();
+    expect(!k.done && k.placed[1] === all[0] && !k.placed[2] && k.current.label.startsWith('Round'), 'Back a round takes the flip-off back');
+    await mc.click('[data-key="ko-next:Brent"]');
+    k = await mark([all[1]]);
+    expect(k.done && k.placed[2] === all[1] && k.placed[3] === all[2], 'played again, the new result stands');
+  }
   expect(await until(() => mc.evaluate(() => StarStore.spectators(StarStore.tree).length === 1)), 'MC: a spectator can be removed');
   await ctx.close();
 }

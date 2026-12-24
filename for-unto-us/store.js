@@ -1012,7 +1012,7 @@
     for (let i = a.length - 1; i > 0; i--) { const j = rnd(i + 1); [a[i], a[j]] = [a[j], a[i]]; }
     return a;
   }
-  const LINEUP_KINDS = ['order', 'pairs'];
+  const LINEUP_KINDS = ['order', 'pairs', 'knockout'];
   // MC: shuffle everyone (people) into host's game list: 'order' (who goes 1st, 2nd, ...) or 'pairs' (who plays
   // whom; with an odd number the last one sits this round out). Replaces the earlier shuffle.
   function shuffleLineup(host, kind) {
@@ -1021,16 +1021,90 @@
     host = String(host).trim();
     const names = shuffle(people(tree).map(x => x.name));
     if (!names.length) return Promise.reject(Object.assign(new Error('Nobody to shuffle yet'), { code: 'nobody' }));
-    return write('set', 'meta/lineups/' + logKey(host), { host, kind, names, at: SERVER_TIME }, once());
+    const body = { host, kind, names, at: SERVER_TIME };
+    if (kind === 'knockout') body.rounds = [{ names }];
+    return write('set', 'meta/lineups/' + logKey(host), body, once());
   }
   // host's list: { host, kind, names[], at, pairs: [[a, b], ...] (b null: sits out), shown }, or null.
   function lineup(t, host) {
     const m = metaOf(t), x = (m.lineups || {})[logKey(host)];
     if (!x || !x.host) return null;
-    const names = arr(x.names).map(String).filter(Boolean), kind = x.kind === 'pairs' ? 'pairs' : 'order';
+    const names = arr(x.names).map(String).filter(Boolean), kind = LINEUP_KINDS.indexOf(x.kind) >= 0 ? x.kind : 'order';
     const pairs = [];
     if (kind === 'pairs') for (let i = 0; i < names.length; i += 2) pairs.push([names[i], names[i + 1] != null ? names[i + 1] : null]);
-    return { host: String(x.host), kind, names, at: +x.at || 0, pairs, shown: m.lineupShown === logKey(host) };
+    const out = { host: String(x.host), kind, names, at: +x.at || 0, pairs, shown: m.lineupShown === logKey(host) };
+    if (kind === 'knockout') out.knockout = knockoutState(x);
+    return out;
+  }
+
+  // ----- Knockout rounds (a turn-order game played until 1st, 2nd and 3rd are decided) -----
+  // Round 1 is everyone, in the shuffled order. The MC marks each one made it or missed; the next round is those who
+  // made it, shuffled again. Places are filled from the top: when a round splits a group, those who made it play on
+  // for the higher places and those who missed for the places after them (only while those are within the top 3).
+  // A round where everyone made it, or nobody did, is flipped again by the same people.
+  const KO_PLACES = 3;
+  function knockoutState(x) {
+    const rounds = arr(x.rounds).map(r => {
+      const names = arr(r && r.names).map(String);
+      const mk = (r && r.marks) || {};
+      return { names, marks: names.map((_, i) => (mk[i] === 1 || mk[i] === true ? true : mk[i] === 0 || mk[i] === false ? false : null)) };
+    });
+    let groups = [], placed = {};
+    // A group of one has its place; a group past the top places is out.
+    const settle = () => {
+      groups = groups.filter(g => {
+        if (g.from > KO_PLACES || !g.names.length) return false;
+        if (g.names.length === 1) { placed[g.from] = g.names[0]; return false; }
+        return true;
+      });
+    };
+    if (rounds.length) groups = [{ names: rounds[0].names.slice(), from: 1 }];
+    settle();
+    const history = [];
+    rounds.forEach((r, ri) => {
+      const g = groups[groups.length - 1];
+      const complete = r.marks.length > 0 && r.marks.every(v => v !== null);
+      const made = r.names.filter((_, i) => r.marks[i]), missed = r.names.filter((_, i) => r.marks[i] === false);
+      history.push({ index: ri, names: r.names, marks: r.marks, from: g ? g.from : 1, size: r.names.length, complete,
+        replay: complete && (made.length === 0 || made.length === r.names.length) });
+      if (!complete || !g) return;
+      if (made.length === 0 || made.length === r.names.length) return;   // flipped again by the same people
+      groups.pop();
+      groups.push({ names: missed, from: g.from + made.length });
+      groups.push({ names: made, from: g.from });
+      settle();
+    });
+    const last = history[history.length - 1] || null;
+    const next = groups.length ? groups[groups.length - 1] : null;
+    const done = !!rounds.length && !next && (!last || last.complete);
+    // Where the current round's group plays: 'final' (for 1st), or a flip-off for the places from `from` on.
+    const label = h => {
+      if (h.from === 1) return 'Round ' + history.filter(y => y.from === 1 && y.index <= h.index).length;
+      const to = Math.min(KO_PLACES, h.from + h.size - 1);
+      return 'Flip-off for ' + (to === h.from ? S_ORD(h.from) : to === h.from + 1 ? S_ORD(h.from) + ' and ' + S_ORD(to) : S_ORD(h.from) + ' to ' + S_ORD(to));
+    };
+    history.forEach(h => { h.label = label(h); });
+    return { rounds: history, current: last, placed, done, needsNext: !!(last && last.complete && next), next: next ? { names: next.names, from: next.from } : null };
+  }
+  const S_ORD = n => n + (n % 10 === 1 && n % 100 !== 11 ? 'st' : n % 10 === 2 && n % 100 !== 12 ? 'nd' : n % 10 === 3 && n % 100 !== 13 ? 'rd' : 'th');
+  // MC: mark person i of round r: true (made it), false (missed) or null (not yet).
+  function markFlip(host, r, i, made) {
+    if (!loaded) return NOT_LOADED();
+    return write('set', 'meta/lineups/' + logKey(host) + '/rounds/' + r + '/marks/' + i, made === true ? 1 : made === false ? 0 : null, once());
+  }
+  // MC: start the next round: the group still playing, in a new random order.
+  function nextRound(host) {
+    if (!loaded) return NOT_LOADED();
+    const L = lineup(tree, host), k = L && L.knockout;
+    if (!k || !k.needsNext) return Promise.reject(Object.assign(new Error('The round isn’t finished'), { code: 'not-ready' }));
+    return write('set', 'meta/lineups/' + logKey(host) + '/rounds/' + k.rounds.length, { names: shuffle(k.next.names) }, once());
+  }
+  // MC: take the latest round back (its marks too). Round 1 stays.
+  function undoRound(host) {
+    if (!loaded) return NOT_LOADED();
+    const L = lineup(tree, host), k = L && L.knockout;
+    if (!k || k.rounds.length < 2) return Promise.reject(new Error('no-round'));
+    return write('set', 'meta/lineups/' + logKey(host) + '/rounds/' + (k.rounds.length - 1), null, once());
   }
   // The list on the TV, or null.
   function shownLineup(t) {
@@ -1074,7 +1148,7 @@
     addPlayer, checkPin, setPin, removePlayer, findCard, solveCard, setGifts, addGift,
     startHunt, release, releaseFromHunt, unrelease, clearProgress, removeGhosts, newGame,
     pause, resume, endGame, reopenGame, reveal, unreveal, announceGame, clearGame, tvVideo, tvVideoCmd, setTvScreen, tvScreen,
-    spectators, addSpectator, removeSpectator, addMember, people, shuffleLineup, lineup, shownLineup, showLineup,
+    spectators, addSpectator, removeSpectator, addMember, people, shuffleLineup, lineup, shownLineup, showLineup, markFlip, nextRound, undoRound,
   };
 
   if (firebaseUrl) {

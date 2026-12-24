@@ -403,3 +403,17 @@ html.tv-page, html.tv-page body { height: 100%; margin: 0; overflow: hidden; bac
 .tv-lineup-list .num { font: 300 .8em/1 var(--sans); font-feature-settings: 'tnum'; color: var(--gilt); text-align: right; }
 .tv-lineup-list .who { font: 500 1em/1.2 var(--sans); color: var(--ink); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .tv-lineup-list .vs { margin: 0 .5em; font: italic 400 .75em/1 var(--serif); color: var(--ink-3); }
+/* Knockout rounds: made it (gilt tick), missed (struck through); the places decided so far; the winners */
+.tv-lineup-list--knockout li { grid-template-columns: 2.1em minmax(0, 1fr) 1.2em; }
+.tv-lineup-list .mark { font: 600 .9em/1 var(--sans); text-align: center; }
+.tv-lineup-list li.is-made .who, .tv-lineup-list li.is-made .mark { color: var(--gilt); }
+.tv-lineup-list li.is-missed .who { color: var(--ink-3); text-decoration: line-through; text-decoration-thickness: 2px; }
+.tv-lineup-list li.is-missed .mark { color: var(--ink-3); }
+.tv-lineup-placed { margin: 28px 0 0; padding: 0; list-style: none; display: flex; flex-wrap: wrap; gap: 8px 48px; font: 500 34px/1.2 var(--sans); color: var(--ink); }
+.tv-lineup-placed:empty { display: none; }
+.tv-lineup-placed .pl, .tv-lineup-podium .pl { margin-right: .4em; color: var(--gilt); font-weight: 300; }
+.tv-lineup-placed + .tv-lineup-list { margin-top: 32px; }
+.tv-lineup-podium { margin: 72px 0 0; padding: 0; list-style: none; display: grid; gap: 34px; }
+.tv-lineup-podium li { display: grid; grid-template-columns: 220px minmax(0, 1fr); align-items: baseline; font: 500 76px/1.1 var(--serif); color: var(--ink); border-bottom: 1px solid var(--rule); padding-bottom: 20px; }
+.tv-lineup-podium li:first-child { font-size: 112px; color: var(--gilt); }
+.tv-lineup-podium .pl { font: 300 44px/1 var(--sans); }
