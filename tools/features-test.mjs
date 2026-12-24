@@ -475,7 +475,48 @@ console.log('\n# Add someone, spectators, and the games’ random lists');
     k = await mark([all[1]]);
     expect(k.done && k.placed[2] === all[1] && k.placed[3] === all[2], 'played again, the new result stands');
   }
+  // Marks on the TV: a green check for made it, a red X for missed (seen on round 1 again after a reshuffle).
+  await mc.click('[data-key="list-shuffle:Brent"]');
+  await until(() => mc.evaluate(() => StarStore.lineup(StarStore.tree, 'Brent').knockout.current.index === 0));
+  await mc.click('[data-key="flip:Brent:0:0:y"]'); await mc.click('[data-key="flip:Brent:0:1:n"]');
+  expect(await until(() => tv.evaluate(() => {
+    const li = document.querySelectorAll('#ln-list li'), c = el => getComputedStyle(el.querySelector('.mark')).color;
+    return li[0].querySelector('.mark').textContent === '\u2713' && c(li[0]) === 'rgb(95, 194, 126)' && li[1].querySelector('.mark').textContent === '\u2715' && c(li[1]) === 'rgb(229, 83, 75)';
+  })), 'TV: a green check for made it, a red X for missed');
+  expect(await mc.evaluate(() => { const r = document.querySelectorAll('.mc-ko-row'); return r[0].querySelector('.mark').textContent === '\u2713' && r[1].querySelector('.mark').textContent === '\u2715'; }), 'MC: the same check and X on its list');
+  // Game over takes the list off the TV (Brent's, and Adam's).
+  await mc.click('[data-key="list-show:Brent"]');
+  await until(() => visible(tv, '#v-lineup'));
+  await mc.click('[data-key="game-clear"]');
+  expect(await until(async () => !(await visible(tv, '#v-lineup'))) && await mc.evaluate(() => !StarStore.shownLineup(StarStore.tree)), 'Game over: the list goes off the TV too');
+  await mc.evaluate(() => StarStore.announceGame('Adam', 0, 'Rock Paper Scissors'));
+  await mc.evaluate(() => StarStore.showLineup('Adam'));
+  expect(await until(() => visible(tv, '#v-lineup')), 'Adam’s list on the TV');
+  await mc.evaluate(() => StarStore.clearGame());
+  expect(await until(async () => !(await visible(tv, '#v-lineup'))), 'Game over takes Adam’s list off too');
   expect(await until(() => mc.evaluate(() => StarStore.spectators(StarStore.tree).length === 1)), 'MC: a spectator can be removed');
+  await ctx.close();
+}
+
+// =====================================================================
+console.log('\n# The TV and MC update themselves after the site changes');
+{
+  const { ctx, tv, mc } = await party({ clock: new Date('2026-12-24T16:00:00-07:00') });
+  await ctx.clock.runFor(2000);
+  const loads = { tv: 0, mc: 0 };
+  tv.on('load', () => loads.tv++); mc.on('load', () => loads.mc++);
+  await ctx.clock.runFor(61000);
+  expect(loads.tv === 0 && loads.mc === 0, 'no change on the site: no reload');
+  await ctx.route(/\/for-unto-us\/version\.js/, async r => { const res = await r.fetch(); r.fulfill({ response: res, body: (await res.text()).replace(/FOR_UNTO_US_BUILD = '[^']+'/, "FOR_UNTO_US_BUILD = 'NEWER'") }); });
+  await mc.locator('#mc-add summary').click(); await mc.locator('#mc-add input[name=name]').focus();
+  await ctx.clock.runFor(61000);
+  expect(await until(() => loads.tv >= 1), 'a new build: the TV reloads itself within a minute');
+  expect(loads.mc === 0, 'the MC waits while someone is typing');
+  await mc.locator('#mc-add input[name=name]').blur();
+  await ctx.clock.runFor(61000);
+  expect(await until(() => loads.mc >= 1), 'then the MC reloads too');
+  await mc.waitForSelector('#sec-games', { timeout: 15000 }).catch(() => {});
+  expect(await visible(mc, '#sec-games'), 'the MC is still signed in after it reloads');
   await ctx.close();
 }
 

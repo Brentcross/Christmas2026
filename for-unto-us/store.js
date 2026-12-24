@@ -908,7 +908,7 @@
     if (!m.startedAt) return { refuse: 'not-started' };
     if (m.ended) return { skip: true };
     const early = !players(g).every(p => p.finishedAt);
-    return { body: { ended: { at: SERVER_TIME, early }, paused: null, pausedTotal: pausedSoFar(m, Date.now()), reveal: null, game: null } };
+    return { body: { ended: { at: SERVER_TIME, early }, paused: null, pausedTotal: pausedSoFar(m, Date.now()), reveal: null, game: null, lineupShown: null } };
   }, true);
   // MC: undo the end (and take the reveal off the TV). The time it stood ended counts as paused, so the clock goes on
   // from where it stopped.
@@ -928,12 +928,12 @@
     if (title) g.title = String(title).trim();
     return write('update', 'meta', { game: g, ['gameLog/' + logKey(g.host)]: { host: g.host, at: SERVER_TIME, delay: g.delay } }, once());
   };
-  // MC: take the game announcement off the TV and phones.
+  // MC: take the game announcement (and any game list) off the TV and phones.
   // A countdown cancelled before its game started comes out of gameLog too (it never happened).
   const logKey = host => 'h_' + String(host).trim().replace(/[.#$\[\]\/\s]/g, '_');
   function clearGame() {
     if (!loaded) return NOT_LOADED();
-    const g = game(tree), upd = { game: null };
+    const g = game(tree), upd = { game: null, lineupShown: null };   // Game over takes the game's list off the TV too
     if (g && !g.on) upd['gameLog/' + logKey(g.host)] = null;
     return write('update', 'meta', upd, once());
   }

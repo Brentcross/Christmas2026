@@ -11,7 +11,7 @@
 <!-- 1. version.js always loads fresh; 2. everything else loads with ?v=<build> -->
 <script>document.write('<script src="version.js?t=' + Date.now() + '"><\/script>');</script>
 <script>ForUntoUsLoad(['css/tokens.css', 'css/base.css', 'css/mc.css',
-  'config.js', 'hunt.sealed.js', 'seal.js', 'store.js']);
+  'config.js', 'hunt.sealed.js', 'seal.js', 'store.js', 'update.js']);
 document.write('<link rel="icon" type="image/svg+xml" href="' + ForUntoUsAsset('img/star.svg') + '">');</script>
 </head>
 <body>
@@ -403,6 +403,7 @@ document.write('<link rel="icon" type="image/svg+xml" href="' + ForUntoUsAsset('
     const rows = cur.names.map((n, i) => {
       const v = cur.marks[i], key = 'flip:' + hk + ':' + r + ':' + i;
       return '<li class="mc-ko-row' + (v === true ? ' is-made' : v === false ? ' is-missed' : '') + '"><span class="num">' + (i + 1) + '</span><span class="who">' + esc(n) + '</span>' +
+        '<span class="mark" aria-hidden="true">' + (v === true ? '\u2713' : v === false ? '\u2715' : '') + '</span>' +
         '<button class="btn btn--sm ' + (v === true ? 'btn--primary' : 'btn--secondary') + '" type="button" data-act="flip" data-host="' + hk + '" data-r="' + r + '" data-i="' + i + '" data-v="' + (v === true ? '' : '1') + '" aria-pressed="' + (v === true) + '" data-key="' + key + ':y">Made it<span class="sr-only">: ' + esc(n) + '</span></button>' +
         '<button class="btn btn--sm ' + (v === false ? 'btn--danger' : 'btn--secondary') + '" type="button" data-act="flip" data-host="' + hk + '" data-r="' + r + '" data-i="' + i + '" data-v="' + (v === false ? '' : '0') + '" aria-pressed="' + (v === false) + '" data-key="' + key + ':n">Missed<span class="sr-only">: ' + esc(n) + '</span></button></li>';
     }).join('');
