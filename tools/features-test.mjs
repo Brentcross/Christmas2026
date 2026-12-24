@@ -347,6 +347,75 @@ console.log('\n# Welcome screen, and gifts only at the very end');
   await ctx.close();
 }
 
+// =====================================================================
+console.log('\n# Add someone, spectators, and the games’ random lists');
+{
+  const { ctx, tv, mc } = await party();
+  const add = async (role, name, extra = {}) => {
+    if (!(await mc.evaluate(() => document.getElementById('mc-add').open))) await mc.click('#mc-add summary');
+    await mc.check(`#mc-add input[name=role][value=${role}]`);
+    await mc.fill('#mc-add input[name=name]', name);
+    if (extra.members) await mc.fill('#mc-add input[name=members]', extra.members);
+    if (extra.team) { const v = await mc.evaluate(t => [...document.querySelectorAll('#mc-add select[name=team] option')].find(o => o.textContent.startsWith(t)).value, extra.team); await mc.selectOption('#mc-add select[name=team]', v); }
+    await mc.click('#mc-add button[type=submit]');
+    await until(async () => (await text(mc, '#add-fb')).includes(name));
+    return text(mc, '#add-fb');
+  };
+  const solo = await add('solo', 'Grandpa Joe');
+  const pin = (/PIN is (\d{4})/.exec(solo) || [])[1];
+  expect(!!pin, 'MC: a solo player is added, with a PIN to tell them: ' + solo);
+  expect(await mc.evaluate(([n, p]) => { const x = StarStore.players(StarStore.tree).find(q => q.name === n); return !!x && !x.team; }, ['Grandpa Joe', pin]), 'the solo player is in the hunt');
+  await add('solo', 'Ellie');
+  await add('team', 'The Wise Men', { members: 'Winter, Blake' });
+  expect(await mc.evaluate(() => { const x = StarStore.players(StarStore.tree).find(q => q.name === 'The Wise Men'); return !!x && x.team && x.members.join() === 'Winter,Blake'; }), 'MC: a new team with its members');
+  await add('team', 'Shepherds', { members: 'Mia, Leo' });
+  const j = await add('join', 'Ollie', { team: 'Shepherds' });
+  expect(j.includes('Added Ollie to Shepherds') && await mc.evaluate(() => StarStore.players(StarStore.tree).find(q => q.name === 'Shepherds').members.join() === 'Mia,Leo,Ollie'), 'MC: someone joins an existing team');
+  await add('spectator', 'Grandma Rose');
+  expect(await mc.evaluate(() => StarStore.spectators(StarStore.tree).map(x => x.name).join() === 'Grandma Rose') &&
+    await mc.evaluate(() => !StarStore.players(StarStore.tree).some(p => p.name === 'Grandma Rose')), 'MC: a spectator is added, and is not in the hunt');
+  expect((await text(mc, '#sec-players')).includes('Spectators (games only)'), 'MC: the spectators are listed');
+  const people = await mc.evaluate(() => StarStore.people(StarStore.tree).map(x => x.name).sort().join(', '));
+  expect(people === 'Blake, Ellie, Grandma Rose, Grandpa Joe, Leo, Mia, Ollie, Winter', 'the games’ people: each team member on their own, plus the spectators: ' + people);
+  expect(!(await text(tv, '#v-waiting')).includes('Grandma Rose'), 'TV: a spectator is not on the hunt’s join list');
+  // Brent: turn order. Adam: round 1 match-ups.
+  await mc.click('[data-key="list-shuffle:Brent"]');
+  await until(() => mc.evaluate(() => !!StarStore.lineup(StarStore.tree, 'Brent')));
+  const order = await mc.evaluate(() => StarStore.lineup(StarStore.tree, 'Brent'));
+  expect(order.kind === 'order' && order.names.slice().sort().join(', ') === people, 'Brent’s list: everyone once, in a shuffled order: ' + order.names.join(', '));
+  const orders = new Set([order.names.join()]);
+  for (let i = 0; i < 4; i++) { await mc.click('[data-key="list-shuffle:Brent"]'); await mc.waitForTimeout(150); orders.add(await mc.evaluate(() => StarStore.lineup(StarStore.tree, 'Brent').names.join())); }
+  expect(orders.size >= 4, 'Reshuffle gives a new order (' + orders.size + ' different of 5)');
+  await mc.click('[data-key="list-shuffle:Adam"]');
+  await until(() => mc.evaluate(() => !!StarStore.lineup(StarStore.tree, 'Adam')));
+  const pairs = await mc.evaluate(() => StarStore.lineup(StarStore.tree, 'Adam'));
+  expect(pairs.kind === 'pairs' && pairs.pairs.length === 4 && pairs.pairs.every(p => p[0] && p[1]) && pairs.pairs.flat().sort().join(', ') === people, 'Adam’s list: 8 people in 4 random match-ups');
+  // Displayed on the game screen.
+  await mc.click('[data-key="game:Brent:0"]');
+  await until(() => visible(tv, '#v-game'));
+  expect(await visible(mc, '[data-key="list-show:Brent:now"]'), 'MC: the game that’s on has a Display list button');
+  await mc.click('[data-key="list-show:Brent:now"]');
+  expect(await until(async () => await visible(tv, '#v-lineup') && (await text(tv, '#v-lineup')).includes('Bottle flipping')), 'TV: Display list puts the turn order over the game screen');
+  const shown = await tv.evaluate(() => [...document.querySelectorAll('#ln-list .who')].map(e => e.textContent));
+  expect(shown.join() === order.names.slice(-0).join() || shown.join() === (await mc.evaluate(() => StarStore.lineup(StarStore.tree, 'Brent').names.join(','))).split(',').join(), 'TV: the names in the shuffled order, numbered');
+  await mc.click('[data-key="list-show:Adam"]');
+  expect(await until(async () => (await text(tv, '#v-lineup')).includes('Round 1 match-ups') && (await tv.locator('#ln-list li').count()) === 4), 'TV: Adam’s match-ups replace it (one list at a time)');
+  await mc.click('[data-key="list-show:Adam"]');
+  expect(await until(async () => !(await visible(tv, '#v-lineup'))), 'Hide list takes it off the TV; the game screen is back');
+  expect(await visible(tv, '#v-game'), 'the game screen is still on');
+  // Someone joins after the shuffle: the MC is told to reshuffle.
+  await add('spectator', 'Baby Jude');
+  expect(await until(async () => (await text(mc, '#sec-games')).includes('1 joined since this shuffle')), 'MC: a newcomer after the shuffle: “reshuffle to include everyone”');
+  await mc.click('[data-key="list-shuffle:Adam"]');
+  const odd = await until(() => mc.evaluate(() => { const L = StarStore.lineup(StarStore.tree, 'Adam'); return L.names.length === 9 && L.pairs.length === 5 && L.pairs[4][1] === null; }));
+  expect(odd, 'with an odd number, one person sits round 1 out');
+  await mc.click('[data-key="list-show:Adam"]');
+  expect(await until(async () => (await text(tv, '#v-lineup')).includes('sits this round out')), 'TV: the one who sits out is shown');
+  await mc.locator('[data-key^="spec-rm:"]').first().click();
+  expect(await until(() => mc.evaluate(() => StarStore.spectators(StarStore.tree).length === 1)), 'MC: a spectator can be removed');
+  await ctx.close();
+}
+
 await browser.close();
 site.close();
 console.log(`\n${failures ? 'FAILED' : 'PASSED'}: ${passes} checks passed, ${failures} failed.`);

@@ -14,6 +14,10 @@ window.FOR_UNTO_US_CONFIG = {
   firebaseUrl: 'https://christmas-party-66352-default-rtdb.firebaseio.com',
   gameId: 'for-unto-us-2026',
   gameHosts: ['Ryan', 'Adam', 'Brent', 'Mom'],
+  // gameLists: a game whose leader wants a random list of everyone (every solo player, each team member on their own,
+  // and the spectators the MC added). 'order': who goes 1st, 2nd, 3rd... 'pairs': who plays whom (round 1). The MC
+  // console shuffles it and shows or hides it on the TV.
+  gameLists: { Brent: 'order', Adam: 'pairs' },
   // openingVideo: the video that opens the party, played full screen (the TV's button, the O key or the MC's TV
   // remote). Either a file in for-unto-us/media or a YouTube link. Empty, or a file that isn't there yet: a placeholder
   // that says where to put it.

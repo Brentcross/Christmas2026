@@ -329,3 +329,30 @@
 /* TV remote: the screen switch above the video buttons */
 #sec-remote .label { display: block; margin: 18px 0 10px; }
 #sec-remote .panel-head + .label { margin-top: 4px; }
+
+/* A game's random list (turn order or match-ups) under its row */
+.mc-list-box { flex: 1 0 100%; margin-top: 4px; }
+.mc-list-box .mc-note { margin: 0 0 8px; }
+.mc-list-btns { margin-top: 8px; }
+.mc-list { margin-top: 10px; }
+.mc-list summary { cursor: pointer; color: var(--ink-2); }
+.mc-list ol { margin: 8px 0 0; padding-left: 1.6em; columns: 2; column-gap: 24px; }
+.mc-list li { break-inside: avoid; padding: 2px 0; }
+.mc-list .vs { color: var(--ink-3); font-size: .9em; }
+
+/* Players: add someone (solo, new team, a team's new member, or a spectator) */
+.mc-add { margin: 4px 0 18px; padding: 14px 16px; border: 1px solid var(--rule); border-radius: 10px; }
+.mc-add summary { cursor: pointer; font-weight: 600; color: var(--ink); }
+.mc-add-form { margin-top: 14px; display: grid; gap: 12px; }
+.mc-add-roles { border: 0; padding: 0; margin: 0; display: flex; flex-wrap: wrap; gap: 8px 20px; }
+.mc-add-role { display: inline-flex; align-items: center; gap: 8px; min-height: 36px; cursor: pointer; }
+.mc-add-field { display: grid; gap: 6px; max-width: 30em; }
+.mc-add-field span { font-size: .92em; color: var(--ink-2); }
+.mc-add-form .mc-note { margin: 0; }
+.mc-add-form:not([data-role="join"]) [data-for="team"],
+.mc-add-form:not([data-role="team"]) [data-for="members"],
+.mc-add-form[data-role="join"] [data-for="pin"],
+.mc-add-form[data-role="spectator"] [data-for="pin"] { display: none; }
+.mc-spectators { margin: 0 0 18px; }
+.mc-spectators ul { list-style: none; margin: 8px 0 0; padding: 0; display: flex; flex-wrap: wrap; gap: 6px 10px; }
+.mc-spectators li { display: inline-flex; align-items: center; gap: 4px; padding: 2px 4px 2px 12px; border: 1px solid var(--rule); border-radius: 999px; }
