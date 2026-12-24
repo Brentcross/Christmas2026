@@ -388,6 +388,37 @@ document.write('<link rel="icon" type="image/svg+xml" href="' + ForUntoUsAsset('
   // freezes the hunt: Pause the hunt does that.
   const GAME_HOSTS = ((window.FOR_UNTO_US_CONFIG || {}).gameHosts || []).map(String).filter(Boolean);
   const GAME_MINUTES = [0, 2, 5, 10];
+  // gameLists: a random list of everyone for a host's game ('order' or 'pairs').
+  const GAME_LISTS = (window.FOR_UNTO_US_CONFIG || {}).gameLists || {};
+  const listKind = h => (GAME_LISTS[h] === 'order' || GAME_LISTS[h] === 'pairs' ? GAME_LISTS[h] : null);
+  const LIST_NAME = { order: 'Turn order', pairs: 'Round 1 match-ups' };
+  // A host's list: its buttons (shuffle, display / hide) and, folded, the list itself.
+  function listHtml(m, h, inNow) {
+    const kind = listKind(h);
+    if (!kind) return '';
+    const L = S.lineup(m.t, h), everyone = S.people(m.t).map(x => x.name);
+    const k = esc(h) + (inNow ? ':now' : '');
+    const btns = '<div class="mc-buttons mc-list-btns">' +
+      (L ? '<button class="btn ' + (L.shown ? 'btn--primary' : 'btn--secondary') + ' btn--sm" type="button" data-act="list-show" data-host="' + esc(h) + '" data-on="' + (L.shown ? 0 : 1) +
+        '" aria-pressed="' + L.shown + '" data-key="list-show:' + k + '">' + (L.shown ? 'Hide list' : 'Display list') + '</button>' : '') +
+      (!inNow || !L ? '<button class="btn btn--secondary btn--sm" type="button" data-act="list-shuffle" data-host="' + esc(h) + '" data-key="list-shuffle:' + k + '"' + (everyone.length ? '' : ' disabled') + '>' +
+        (L ? 'Reshuffle' : 'Shuffle the list') + '</button>' : '') +
+      '</div>';
+    if (inNow) return btns;
+    let note, body = '';
+    if (!L) note = everyone.length ? LIST_NAME[kind] + ': not shuffled yet (' + everyone.length + ' people).' : LIST_NAME[kind] + ': nobody to shuffle yet.';
+    else {
+      const had = new Set(L.names.map(n => n.toLowerCase())), now = new Set(everyone.map(n => n.toLowerCase()));
+      const added = everyone.filter(n => !had.has(n.toLowerCase())).length, gone = L.names.filter(n => !now.has(n.toLowerCase())).length;
+      note = LIST_NAME[kind] + ': ' + L.names.length + ' people' + (L.shown ? ', on the TV now' : '') + '.' +
+        (added || gone ? ' <strong>' + [added ? added + ' joined' : '', gone ? gone + ' left' : ''].filter(Boolean).join(', ') + ' since this shuffle: reshuffle to include everyone.</strong>' : '');
+      const items = kind === 'pairs'
+        ? L.pairs.map(p => '<li>' + esc(p[0]) + (p[1] ? ' <span class="vs">vs</span> ' + esc(p[1]) : ' <span class="vs">sits this round out</span>') + '</li>').join('')
+        : L.names.map(n => '<li>' + esc(n) + '</li>').join('');
+      body = '<details class="mc-list"><summary>See the list</summary><ol>' + items + '</ol></details>';
+    }
+    return '<div class="mc-list-box"><p class="mc-note">' + note + '</p>' + btns + body + '</div>';
+  }
   // When a game starts, the hunt pauses on every phone (a real pause, as Pause the hunt), once per game: if the MC
   // resumes by hand during the game, it stays resumed. "Game over" clears the game and resumes the hunt.
   let gamePaused = '';
@@ -411,13 +442,13 @@ document.write('<link rel="icon" type="image/svg+xml" href="' + ForUntoUsAsset('
           (g.on ? '' : '<button class="btn btn--secondary btn--sm" type="button" data-act="game" data-host="' + esc(g.host) + '" data-min="0" data-key="game-now">Start it now</button>') +
           (g.on ? '<button class="btn btn--primary btn--sm" type="button" data-act="game-clear" data-key="game-clear">' + PLAY_ICON + 'Game over: resume the hunt</button>'
             : '<button class="btn btn--quiet btn--sm" type="button" data-act="game-clear" data-key="game-clear">Cancel</button>') +
-        '</div></div>';
+        '</div>' + listHtml(m, g.host, true) + '</div>';
     }
     const rows = GAME_HOSTS.map(h => '<div class="mc-game-row"><span class="mc-game-host">' + (gameTitle(h) ? esc(gameTitle(h)) + '<span class="mc-plan-lead">Led by ' + esc(h) + '</span>' : 'Led by ' + esc(h)) + '</span>' +
       '<div class="mc-game-btns">' + GAME_MINUTES.map(min =>
         '<button class="btn btn--secondary btn--sm" type="button" data-act="game" data-host="' + esc(h) + '" data-min="' + min + '" data-key="game:' + esc(h) + ':' + min + '">' +
           (min ? 'In ' + min + ' min' : 'Now') + '</button>').join('') +
-      '</div></div>').join('');
+      '</div>' + listHtml(m, h) + '</div>').join('');
     return '<div class="panel-head"><h2 class="panel-title" id="games-h">Minute to Win It</h2></div>' +
       now +
       (rows ? '<div class="mc-game-rows">' + rows + '</div>' : '<p class="mc-note">Add names to gameHosts in config.js to get a button row for each.</p>') +
@@ -755,11 +786,67 @@ document.write('<link rel="icon" type="image/svg+xml" href="' + ForUntoUsAsset('
   }
 
   // ----- Players and teams -----
+  // ----- Add someone: a solo player, a new team, a member of a team, or a spectator (the games only) -----
+  const randomPin = () => String(1000 + Math.floor(Math.random() * 9000));
+  const ROLE_LABEL = { solo: 'Solo player', join: 'Join a team', team: 'New team', spectator: 'Spectator (games only)' };
+  function addHtml(m) {
+    const a = ui.add || (ui.add = { open: false, role: 'solo', name: '', team: '', members: '', pin: randomPin(), msg: '' });
+    const teams = m.rows.filter(r => r.p.team).map(r => r.p);
+    if (a.role === 'join' && !teams.some(p => p.id === a.team)) a.team = teams[0] ? teams[0].id : '';
+    const radios = Object.keys(ROLE_LABEL).map(r => '<label class="mc-add-role"><input type="radio" name="role" value="' + r + '"' + (a.role === r ? ' checked' : '') +
+      (r === 'join' && !teams.length ? ' disabled' : '') + ' data-key="add-role:' + r + '"> ' + ROLE_LABEL[r] + '</label>').join('');
+    const field = (name, label, value, extra) => '<label class="mc-add-field" data-for="' + name + '"><span>' + label + '</span><input class="field" name="' + name + '" value="' + esc(value) + '" autocomplete="off"' + (extra || '') + ' data-key="add-' + name + '"></label>';
+    return '<details class="mc-add"' + (a.open ? ' open' : '') + ' id="mc-add"><summary data-key="add-open">Add someone</summary>' +
+      '<form class="mc-add-form" data-form="add" data-role="' + a.role + '" novalidate>' +
+        '<fieldset class="mc-add-roles"><legend class="sr-only">Plays as</legend>' + radios + '</fieldset>' +
+        field('name', a.role === 'team' ? 'Team name' : 'Name', a.name, ' maxlength="40"') +
+        '<label class="mc-add-field" data-for="team"><span>Team</span><select class="field" name="team" data-key="add-team">' +
+          teams.map(p => '<option value="' + esc(p.id) + '"' + (a.team === p.id ? ' selected' : '') + '>' + esc(p.name) + (p.members.length ? ' (' + esc(p.members.join(', ')) + ')' : '') + '</option>').join('') +
+        '</select></label>' +
+        field('members', 'Members, separated by commas', a.members, ' maxlength="200"') +
+        field('pin', '4-digit PIN (to sign in on a phone)', a.pin, ' inputmode="numeric" maxlength="4"') +
+        '<p class="mc-note mc-add-help">' + (a.role === 'spectator' ? 'Spectators don’t play the hunt, but they’re in the Minute to Win It lists.'
+          : a.role === 'join' ? 'They join that team on the hunt, and play the games on their own.'
+          : 'Every member plays the Minute to Win It games on their own.') + '</p>' +
+        '<div class="mc-buttons"><button class="btn btn--primary btn--sm" type="submit" data-key="add-save">Add</button></div>' +
+        '<p class="feedback' + (a.msg ? ' is-good' : '') + '" id="add-fb" role="status">' + esc(a.msg) + '</p>' +
+      '</form></details>';
+  }
+  function spectatorsHtml(m) {
+    const list = S.spectators(m.t);
+    if (!list.length) return '';
+    return '<div class="mc-spectators"><span class="label">Spectators (games only) · ' + list.length + '</span><ul>' +
+      list.map(x => '<li><span>' + esc(x.name) + '</span><button class="btn btn--quiet btn--sm" type="button" data-act="spec-remove" data-id="' + esc(x.id) + '" data-key="spec-rm:' + esc(x.id) + '">Remove<span class="sr-only"> ' + esc(x.name) + '</span></button></li>').join('') +
+      '</ul></div>';
+  }
+  async function saveAdd(form) {
+    const a = ui.add, fb = form.querySelector('#add-fb'), btn = form.querySelector('button[type="submit"]');
+    const name = form.name.value.trim(), pin = form.pin.value.trim();
+    const bad = (msg, input) => { fb.className = 'feedback is-bad'; fb.textContent = msg; if (input) { input.setAttribute('aria-invalid', 'true'); input.focus(); } };
+    if (a.role !== 'join' || name) { if (!name) return bad(a.role === 'team' ? 'Give the team a name.' : 'Type their name.', form.name); }
+    if ((a.role === 'solo' || a.role === 'team') && !/^\d{4}$/.test(pin)) return bad('The PIN needs to be 4 numbers.', form.pin);
+    const members = form.members.value.split(',').map(x => x.trim()).filter(Boolean);
+    if (a.role === 'team' && !members.length) return bad('List at least one member.', form.members);
+    if (a.role === 'join' && !a.team) return bad('There’s no team to join yet.');
+    if (a.role === 'join' && !name) return bad('Type their name.', form.name);
+    btn.disabled = true;
+    let msg;
+    try {
+      if (a.role === 'spectator') { await S.addSpectator(name); msg = 'Added ' + name + ' as a spectator.'; }
+      else if (a.role === 'join') { const t = S.player(S.tree, a.team); await S.addMember(a.team, name); msg = 'Added ' + name + ' to ' + (t ? t.name : 'the team') + '. They sign in with the team’s PIN.'; }
+      else { await S.addPlayer({ name, team: a.role === 'team', members, pin }); msg = 'Added ' + name + (a.role === 'team' ? ' (' + members.join(', ') + ')' : '') + '. Their PIN is ' + pin + ': tell them in person.'; }
+    } catch (err) { btn.disabled = false; return bad('That wasn’t saved. Check the connection and try again.'); }
+    Object.assign(a, { name: '', members: '', pin: randomPin(), msg });
+    form.name.blur();
+    ui.focusNext = 'add-save';
+    render();
+  }
+
   function playersHtml(m) {
     const count = m.rows.length;
     const head = '<div class="panel-head"><h2 class="panel-title" id="players-h">Players and teams</h2>' +
-      '<span class="label">' + (count === 1 ? '1 joined' : count + ' joined') + '</span></div>';
-    if (!count) return head + ghostsHtml(m) + '<p class="mc-empty">Nobody yet. Players sign up by opening the hunt on their phones.</p>' + pinMsgOrphan();
+      '<span class="label">' + (count === 1 ? '1 joined' : count + ' joined') + '</span></div>' + addHtml(m) + spectatorsHtml(m);
+    if (!count) return head + ghostsHtml(m) + '<p class="mc-empty">Nobody yet. Players sign up by opening the hunt on their phones, or add them here.</p>' + pinMsgOrphan();
     const verse = m.started;
     const cols = verse ? 5 : 3;          // before the start there is no place and no verse yet
     let body = '';
@@ -969,6 +1056,29 @@ document.write('<link rel="icon" type="image/svg+xml" href="' + ForUntoUsAsset('
         render();
         return;
       }
+      case 'spec-remove': {
+        const x = S.spectators(S.tree).find(y => y.id === el.dataset.id);
+        await S.removeSpectator(el.dataset.id);
+        announce((x ? x.name : 'The spectator') + ' is removed.');
+        render();
+        return;
+      }
+      case 'list-shuffle': {
+        const h = el.dataset.host;
+        await S.shuffleLineup(h, listKind(h));
+        ui.focusNext = el.dataset.key;
+        announce('The list for ' + (gameTitle(h) || h + '’s game') + ' is shuffled.' + (S.lineup(S.tree, h) && S.lineup(S.tree, h).shown ? ' The TV shows the new list.' : ''));
+        render();
+        return;
+      }
+      case 'list-show': {
+        const h = el.dataset.host, on = el.dataset.on === '1';
+        await S.showLineup(on ? h : null);
+        ui.focusNext = el.dataset.key;
+        announce(on ? 'The list is on the TV.' : 'The list is off the TV.');
+        render();
+        return;
+      }
       case 'game-clear': {
         const g = S.game(t), wasOn = !!(g && g.on);
         await S.clearGame();
@@ -1148,9 +1258,16 @@ document.write('<link rel="icon" type="image/svg+xml" href="' + ForUntoUsAsset('
     const f = e.target;
     if (f.id === 'gate-form') { e.preventDefault(); unlock(f); }
     else if (f.dataset.form === 'pin') { e.preventDefault(); savePin(f).catch(problem); }
+    else if (f.dataset.form === 'add') { e.preventDefault(); saveAdd(f).catch(problem); }
   });
   document.addEventListener('input', e => {
     const el = e.target;
+    if (el.form && el.form.dataset.form === 'add' && ui.add && el.name in { name: 1, members: 1, pin: 1 }) {
+      if (el.name === 'pin') { const v = el.value.replace(/\D/g, '').slice(0, 4); if (v !== el.value) el.value = v; }
+      ui.add[el.name] = el.value; ui.add.msg = '';
+      el.removeAttribute('aria-invalid');
+      return;
+    }
     if (el.id === 'pin-input') {
       const v = el.value.replace(/\D/g, '').slice(0, 4);
       if (v !== el.value) el.value = v;
@@ -1159,10 +1276,21 @@ document.write('<link rel="icon" type="image/svg+xml" href="' + ForUntoUsAsset('
     } else if (el.id === 'pass') el.removeAttribute('aria-invalid');
   });
   document.addEventListener('change', e => {
+    const f = e.target.form;
+    if (f && f.dataset.form === 'add' && ui.add) {
+      if (e.target.name === 'role') { ui.add.role = e.target.value; f.dataset.role = e.target.value; ui.add.msg = '';
+        const lab = f.querySelector('[data-for="name"] span'); if (lab) lab.textContent = e.target.value === 'team' ? 'Team name' : 'Name';
+        const help = f.querySelector('.mc-add-help'); if (help) help.textContent = e.target.value === 'spectator' ? 'Spectators don’t play the hunt, but they’re in the Minute to Win It lists.'
+          : e.target.value === 'join' ? 'They join that team on the hunt, and play the games on their own.' : 'Every member plays the Minute to Win It games on their own.';
+      }
+      if (e.target.name === 'team') ui.add.team = e.target.value;
+      return;
+    }
     if (e.target.id === 'show-pass') $('pass').type = e.target.checked ? 'text' : 'password';
   });
   document.addEventListener('toggle', e => {
     const d = e.target;
+    if (d.id === 'mc-add') { if (ui.add) ui.add.open = d.open; return; }
     if (!d.matches || !d.dataset || !d.dataset.n) return;
     if (d.matches('details.mc-clue')) {
       const n = rowKey(d), was = ui.openClues.has(n);

@@ -19,6 +19,9 @@
 //                 cancelled before it started is taken out), so the MC's schedule can follow when the games really happened
 //                 (delay 0: on now). Only a countdown on the TV and phones: the hunt goes on (absent otherwise)
 //   }
+//   spectators: { <id>: { name, at } }  people the MC added who play the Minute to Win It games but not the hunt
+//   meta/lineups: { <host key>: { host, kind: 'order'|'pairs', names[], at } }  a game's shuffled list of people
+//   meta/lineupShown  the host key of the list the TV shows (absent: none)
 //   players: { <id>: { name, team, members[], pinHash, createdAt,
 //                      found[], solved[], gifts[], giftsAt, lastAt, clueAt, finishedAt } }
 //     found    card codes scanned, one slot per station: found[i] is station i+1's code
@@ -867,7 +870,7 @@
     return Object.keys(upd).length ? write('update', '', upd, once()) : Promise.resolve();
   }
   // MC: remove every player and all progress.
-  const newGame = () => write('update', '', { players: null, meta: null }, once());
+  const newGame = () => write('update', '', { players: null, meta: null, spectators: null }, once());
 
   // ----- MC: pause, end, reveal -----
   // Each is planned from a copy of the game: plan(g) returns { body } (the meta fields to write, always the same keys,
@@ -954,6 +957,90 @@
     const c = metaOf(t).tvVideo;
     return c && c.id && c.what ? { what: String(c.what), id: String(c.id), at: +c.at || 0 } : null;
   }
+  // ----- Spectators, and the games' lists of people -----
+  // Spectators: { id, name, at }, oldest first. They play the games but not the hunt (no PIN, no progress).
+  const spectators = t => {
+    const x = (t && t.spectators) || {};
+    return Object.keys(x).filter(id => x[id] && typeof x[id].name === 'string' && x[id].name.trim())
+      .map(id => ({ id, name: x[id].name.trim(), at: +x[id].at || 0 })).sort((a, b) => a.at - b.at || (a.id < b.id ? -1 : 1));
+  };
+  // MC: add a spectator; returns the id.
+  async function addSpectator(name) {
+    if (!loaded) return NOT_LOADED();
+    name = String(name || '').trim();
+    if (!name) return Promise.reject(new Error('no-name'));
+    const id = uid();
+    await write('set', 'spectators/' + id, { name, at: SERVER_TIME }, once());
+    return id;
+  }
+  const removeSpectator = id => write('set', 'spectators/' + id, null, once());
+  // MC: add someone to a team (a new member).
+  function addMember(id, name) {
+    if (!loaded) return NOT_LOADED();
+    const p = player(tree, id);
+    if (!p) return NO_PLAYER(id);
+    if (!p.team) return Promise.reject(new Error('not-a-team'));
+    name = String(name || '').trim();
+    if (!name) return Promise.reject(new Error('no-name'));
+    return write('set', 'players/' + id + '/members', p.members.concat(name), once());
+  }
+  // Everyone who plays the games, one by one: solo players, each member of a team on their own (a team with no
+  // members listed counts as its name), then spectators. Names are trimmed; the same name twice counts once.
+  function people(t) {
+    const out = [], seen = new Set();
+    const add = (name, from) => {
+      name = String(name || '').trim();
+      const k = name.toLowerCase();
+      if (name && !seen.has(k)) { seen.add(k); out.push({ name, from }); }
+    };
+    for (const p of players(t).sort((a, b) => (a.createdAt || 0) - (b.createdAt || 0))) {
+      if (p.team && p.members.length) p.members.forEach(m => add(m, p.name));
+      else add(p.name, p.team ? p.name : '');
+    }
+    for (const x of spectators(t)) add(x.name, 'spectator');
+    return out;
+  }
+  // A fair shuffle (Fisher–Yates with crypto randomness where there is one).
+  function shuffle(list) {
+    const a = list.slice();
+    const rnd = n => {
+      if (window.crypto && crypto.getRandomValues) { const u = new Uint32Array(1); const lim = Math.floor(0x100000000 / n) * n; let x; do { crypto.getRandomValues(u); x = u[0]; } while (x >= lim); return x % n; }
+      return Math.floor(Math.random() * n);
+    };
+    for (let i = a.length - 1; i > 0; i--) { const j = rnd(i + 1); [a[i], a[j]] = [a[j], a[i]]; }
+    return a;
+  }
+  const LINEUP_KINDS = ['order', 'pairs'];
+  // MC: shuffle everyone (people) into host's game list: 'order' (who goes 1st, 2nd, ...) or 'pairs' (who plays
+  // whom; with an odd number the last one sits this round out). Replaces the earlier shuffle.
+  function shuffleLineup(host, kind) {
+    if (!loaded) return NOT_LOADED();
+    if (LINEUP_KINDS.indexOf(kind) < 0) return Promise.reject(new Error('bad-kind'));
+    host = String(host).trim();
+    const names = shuffle(people(tree).map(x => x.name));
+    if (!names.length) return Promise.reject(Object.assign(new Error('Nobody to shuffle yet'), { code: 'nobody' }));
+    return write('set', 'meta/lineups/' + logKey(host), { host, kind, names, at: SERVER_TIME }, once());
+  }
+  // host's list: { host, kind, names[], at, pairs: [[a, b], ...] (b null: sits out), shown }, or null.
+  function lineup(t, host) {
+    const m = metaOf(t), x = (m.lineups || {})[logKey(host)];
+    if (!x || !x.host) return null;
+    const names = arr(x.names).map(String).filter(Boolean), kind = x.kind === 'pairs' ? 'pairs' : 'order';
+    const pairs = [];
+    if (kind === 'pairs') for (let i = 0; i < names.length; i += 2) pairs.push([names[i], names[i + 1] != null ? names[i + 1] : null]);
+    return { host: String(x.host), kind, names, at: +x.at || 0, pairs, shown: m.lineupShown === logKey(host) };
+  }
+  // The list on the TV, or null.
+  function shownLineup(t) {
+    const m = metaOf(t), k = m.lineupShown, x = k && (m.lineups || {})[k];
+    return x && x.host ? lineup(t, x.host) : null;
+  }
+  // MC: show host's list on the TV (one at a time), or hide it (host null).
+  function showLineup(host) {
+    if (!loaded) return NOT_LOADED();
+    return write('set', 'meta/lineupShown', host ? logKey(host) : null, once());
+  }
+
   // MC: take the reveal off the TV again (back to "The hunt has ended").
   const unreveal = () => mcMeta(g => (metaOf(g).reveal ? { body: { reveal: null } } : { skip: true }));
 
@@ -985,6 +1072,7 @@
     addPlayer, checkPin, setPin, removePlayer, findCard, solveCard, setGifts, addGift,
     startHunt, release, releaseFromHunt, unrelease, clearProgress, removeGhosts, newGame,
     pause, resume, endGame, reopenGame, reveal, unreveal, announceGame, clearGame, tvVideo, tvVideoCmd, setTvScreen, tvScreen,
+    spectators, addSpectator, removeSpectator, addMember, people, shuffleLineup, lineup, shownLineup, showLineup,
   };
 
   if (firebaseUrl) {

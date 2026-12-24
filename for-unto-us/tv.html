@@ -124,6 +124,18 @@
     </div>
   </section>
 
+  <!-- A Minute to Win It game's list (turn order or round 1 match-ups), while the MC displays it: over the game screen -->
+  <section class="tv-lineup is-off" id="v-lineup" aria-label="Game list" aria-hidden="true">
+    <div class="tv-lineup-inner">
+      <header class="tv-lineup-head">
+        <span class="label label--gilt">Minute to Win It</span>
+        <h1 class="tv-lineup-title" id="ln-title"></h1>
+        <p class="tv-lineup-note" id="ln-note"></p>
+      </header>
+      <ol class="tv-lineup-list" id="ln-list"></ol>
+    </div>
+  </section>
+
   <!-- The MC paused the hunt: a calm layer over whatever is on screen (the standings stay faintly visible) -->
   <section class="tv-paused is-off" id="v-paused" aria-label="The hunt is paused" aria-hidden="true">
     <div class="tv-paused-inner">
@@ -756,6 +768,33 @@ addEventListener('resize', fit); fit();
     updateTimes($('r-opened'));
     chooseView();
     renderGame();
+    renderLineup();
+  }
+
+  // ---------- A game's list (turn order or match-ups) ----------
+  const SCHED = (window.FOR_UNTO_US_CONFIG || {}).schedule || [];
+  let lineupSig = null;
+  function renderLineup() {
+    const el = $('v-lineup'), L = S.tree && typeof S.shownLineup === 'function' ? S.shownLineup(S.tree) : null;
+    const on = !!(L && L.names.length);
+    if (el.classList.contains('is-off') === on) { el.classList.toggle('is-off', !on); el.setAttribute('aria-hidden', on ? 'false' : 'true'); }
+    if (!on) { lineupSig = null; return; }
+    const sig = JSON.stringify([L.host, L.kind, L.names]);
+    if (sig === lineupSig) return;
+    lineupSig = sig;
+    const item = SCHED.find(r => r.lead === L.host), title = item ? item.what : L.host + '\u2019s game';
+    $('ln-title').textContent = title;
+    $('ln-note').textContent = (L.kind === 'pairs' ? 'Round 1 match-ups' : 'Turn order') + ' \u00b7 led by ' + L.host;
+    const rows = L.kind === 'pairs' ? L.pairs : L.names;
+    const n = rows.length, list = $('ln-list');
+    // Size to fit: more names, more columns and a smaller type.
+    const cols = L.kind === 'pairs' ? (n <= 6 ? 1 : n <= 14 ? 2 : 3) : (n <= 8 ? 1 : n <= 18 ? 2 : n <= 30 ? 3 : 4);
+    const per = Math.ceil(n / cols), size = Math.max(22, Math.min(54, Math.floor(700 / Math.max(per, 1) / 1.45)));
+    list.className = 'tv-lineup-list tv-lineup-list--' + L.kind;
+    list.style.setProperty('--cols', cols); list.style.setProperty('--rows', per); list.style.setProperty('--size', size + 'px');
+    list.innerHTML = rows.map((r, i) => '<li><span class="num">' + (i + 1) + '</span>' +
+      (L.kind === 'pairs' ? '<span class="who">' + esc(r[0]) + (r[1] ? '<span class="vs">vs</span>' + esc(r[1]) : '<span class="vs">sits this round out</span>') + '</span>'
+        : '<span class="who">' + esc(r) + '</span>') + '</li>').join('');
   }
 
   // ---------- Minute to Win It ----------

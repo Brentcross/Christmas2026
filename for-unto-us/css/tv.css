@@ -388,3 +388,18 @@ html.tv-page, html.tv-page body { height: 100%; margin: 0; overflow: hidden; bac
 .tv-welcome-list .who { display: block; margin-top: 2px; font: 400 20px/1.3 var(--sans); color: var(--ink-3); }
 
 .tv-opening-empty .how { font: 400 1.4vw/1.4 var(--sans); color: var(--ink-3); }
+
+/* ---------- A game's list (over the game screen, while the MC displays it) ---------- */
+.tv-lineup { position: absolute; inset: 0; z-index: 5; background: #0b0a09; display: grid; transition: opacity .4s; }
+.tv-lineup.is-off { opacity: 0; pointer-events: none; }
+.tv-lineup-inner { padding: 72px 110px 64px; display: flex; flex-direction: column; min-height: 0; }
+.stage .tv-lineup .label { font-size: 18px; line-height: 22px; }
+.tv-lineup-title { margin-top: 10px; font: 500 76px/1.05 var(--serif); color: var(--gilt); }
+.tv-lineup-note { margin-top: 10px; font: 400 28px/1.3 var(--sans); color: var(--ink-2); }
+.tv-lineup-list { margin: 44px 0 0; padding: 0; list-style: none; flex: 1 1 auto; min-height: 0;
+  display: grid; grid-auto-flow: column; grid-template-columns: repeat(var(--cols), minmax(0, 1fr)); grid-template-rows: repeat(var(--rows), auto);
+  column-gap: 64px; row-gap: calc(var(--size) * .3); align-content: start; font-size: var(--size); }
+.tv-lineup-list li { display: grid; grid-template-columns: 2.1em minmax(0, 1fr); align-items: baseline; gap: .4em; border-bottom: 1px solid var(--rule); padding-bottom: .2em; }
+.tv-lineup-list .num { font: 300 .8em/1 var(--sans); font-feature-settings: 'tnum'; color: var(--gilt); text-align: right; }
+.tv-lineup-list .who { font: 500 1em/1.2 var(--sans); color: var(--ink); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.tv-lineup-list .vs { margin: 0 .5em; font: italic 400 .75em/1 var(--serif); color: var(--ink-3); }
