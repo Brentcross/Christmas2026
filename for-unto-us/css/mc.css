@@ -356,3 +356,16 @@
 .mc-spectators { margin: 0 0 18px; }
 .mc-spectators ul { list-style: none; margin: 8px 0 0; padding: 0; display: flex; flex-wrap: wrap; gap: 6px 10px; }
 .mc-spectators li { display: inline-flex; align-items: center; gap: 4px; padding: 2px 4px 2px 12px; border: 1px solid var(--rule); border-radius: 999px; }
+
+/* Knockout rounds (bottle flipping): this round's people with Made it / Missed */
+.mc-ko { margin-top: 12px; padding: 12px 14px; border: 1px solid var(--rule); border-radius: 10px; }
+.mc-ko summary { cursor: pointer; font-weight: 600; color: var(--ink); }
+.mc-ko-list { list-style: none; margin: 12px 0 0; padding: 0; display: grid; gap: 6px; }
+.mc-ko-row { display: grid; grid-template-columns: 2em minmax(0, 1fr) auto auto; gap: 8px; align-items: center; padding: 4px 0; border-bottom: 1px solid var(--rule); }
+.mc-ko-row .num { color: var(--ink-3); font-feature-settings: 'tnum'; text-align: right; }
+.mc-ko-row .who { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.mc-ko-row.is-missed .who { color: var(--ink-3); text-decoration: line-through; }
+.mc-ko-row.is-made .who { color: var(--gilt); }
+.mc-ko-placed { list-style: none; margin: 12px 0 0; padding: 0; display: flex; flex-wrap: wrap; gap: 6px 18px; }
+.mc-ko-placed .pl { margin-right: 6px; font-weight: 700; color: var(--gilt); }
+.mc-ko .mc-note { margin: 10px 0 8px; }

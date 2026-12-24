@@ -132,6 +132,7 @@
         <h1 class="tv-lineup-title" id="ln-title"></h1>
         <p class="tv-lineup-note" id="ln-note"></p>
       </header>
+      <ol class="tv-lineup-placed" id="ln-placed" aria-label="Places so far"></ol>
       <ol class="tv-lineup-list" id="ln-list"></ol>
     </div>
   </section>
@@ -779,11 +780,35 @@ addEventListener('resize', fit); fit();
     const on = !!(L && L.names.length);
     if (el.classList.contains('is-off') === on) { el.classList.toggle('is-off', !on); el.setAttribute('aria-hidden', on ? 'false' : 'true'); }
     if (!on) { lineupSig = null; return; }
-    const sig = JSON.stringify([L.host, L.kind, L.names]);
+    const K = L.knockout || null;
+    const sig = JSON.stringify([L.host, L.kind, L.names, K && [K.current && K.current.index, K.current && K.current.marks, K.placed, K.done]]);
     if (sig === lineupSig) return;
     lineupSig = sig;
     const item = SCHED.find(r => r.lead === L.host), title = item ? item.what : L.host + '\u2019s game';
     $('ln-title').textContent = title;
+    el.classList.toggle('is-podium', !!(K && K.done));
+    $('ln-placed').innerHTML = '';
+    if (K && K.current) {
+      const ORD = ['1st', '2nd', '3rd'], list = $('ln-list');
+      const places = ORD.map((o, i) => K.placed[i + 1] ? '<li><span class="pl">' + o + '</span><span class="who">' + esc(K.placed[i + 1]) + '</span></li>' : '').join('');
+      if (K.done) {
+        $('ln-note').textContent = 'Our winners \u00b7 led by ' + L.host;
+        list.className = 'tv-lineup-podium'; list.removeAttribute('style');
+        list.innerHTML = places;
+        return;
+      }
+      const cur = K.current, n = cur.names.length;
+      $('ln-note').textContent = cur.label + ' \u00b7 ' + n + ' flipping \u00b7 led by ' + L.host;
+      if (places) $('ln-placed').innerHTML = places;
+      const cols = n <= 8 ? 1 : n <= 18 ? 2 : n <= 30 ? 3 : 4, per = Math.ceil(n / cols);
+      const size = Math.max(22, Math.min(54, Math.floor((places ? 600 : 700) / Math.max(per, 1) / 1.45)));
+      list.className = 'tv-lineup-list tv-lineup-list--knockout';
+      list.style.setProperty('--cols', cols); list.style.setProperty('--rows', per); list.style.setProperty('--size', size + 'px');
+      list.innerHTML = cur.names.map((nm, i) => '<li class="' + (cur.marks[i] === true ? 'is-made' : cur.marks[i] === false ? 'is-missed' : '') + '"><span class="num">' + (i + 1) + '</span>' +
+        '<span class="who">' + esc(nm) + '</span><span class="mark" aria-label="' + (cur.marks[i] === true ? 'made it' : cur.marks[i] === false ? 'missed' : '') + '">' +
+        (cur.marks[i] === true ? '\u2713' : cur.marks[i] === false ? '\u2715' : '') + '</span></li>').join('');
+      return;
+    }
     $('ln-note').textContent = (L.kind === 'pairs' ? 'Round 1 match-ups' : 'Turn order') + ' \u00b7 led by ' + L.host;
     const rows = L.kind === 'pairs' ? L.pairs : L.names;
     const n = rows.length, list = $('ln-list');

@@ -390,8 +390,36 @@ document.write('<link rel="icon" type="image/svg+xml" href="' + ForUntoUsAsset('
   const GAME_MINUTES = [0, 2, 5, 10];
   // gameLists: a random list of everyone for a host's game ('order' or 'pairs').
   const GAME_LISTS = (window.FOR_UNTO_US_CONFIG || {}).gameLists || {};
-  const listKind = h => (GAME_LISTS[h] === 'order' || GAME_LISTS[h] === 'pairs' ? GAME_LISTS[h] : null);
-  const LIST_NAME = { order: 'Turn order', pairs: 'Round 1 match-ups' };
+  const listKind = h => (['order', 'pairs', 'knockout'].includes(GAME_LISTS[h]) ? GAME_LISTS[h] : null);
+  const LIST_NAME = { order: 'Turn order', pairs: 'Round 1 match-ups', knockout: 'Knockout rounds' };
+  const ORD3 = ['1st', '2nd', '3rd'];
+  // The knockout rounds: this round's people with Made it / Missed, the places decided so far, Next round.
+  function knockoutHtml(h, L) {
+    const k = L.knockout, cur = k.current;
+    if (!cur) return '';
+    const hk = esc(h), r = cur.index;
+    const placed = ORD3.map((o, i) => k.placed[i + 1] ? '<li><span class="pl">' + o + '</span>' + esc(k.placed[i + 1]) + '</li>' : '').join('');
+    const marked = cur.marks.filter(v => v !== null).length, made = cur.marks.filter(v => v).length;
+    const rows = cur.names.map((n, i) => {
+      const v = cur.marks[i], key = 'flip:' + hk + ':' + r + ':' + i;
+      return '<li class="mc-ko-row' + (v === true ? ' is-made' : v === false ? ' is-missed' : '') + '"><span class="num">' + (i + 1) + '</span><span class="who">' + esc(n) + '</span>' +
+        '<button class="btn btn--sm ' + (v === true ? 'btn--primary' : 'btn--secondary') + '" type="button" data-act="flip" data-host="' + hk + '" data-r="' + r + '" data-i="' + i + '" data-v="' + (v === true ? '' : '1') + '" aria-pressed="' + (v === true) + '" data-key="' + key + ':y">Made it<span class="sr-only">: ' + esc(n) + '</span></button>' +
+        '<button class="btn btn--sm ' + (v === false ? 'btn--danger' : 'btn--secondary') + '" type="button" data-act="flip" data-host="' + hk + '" data-r="' + r + '" data-i="' + i + '" data-v="' + (v === false ? '' : '0') + '" aria-pressed="' + (v === false) + '" data-key="' + key + ':n">Missed<span class="sr-only">: ' + esc(n) + '</span></button></li>';
+    }).join('');
+    const status = k.done ? 'The winners are decided.'
+      : !cur.complete ? marked + ' of ' + cur.names.length + ' marked · ' + made + ' made it'
+      : cur.replay ? (made ? 'Everyone made it' : 'Nobody made it') + ': they all flip again.'
+      : made + ' made it. ' + (k.next.from === 1 ? 'They go on to the next round.'
+        : 'Next: the flip-off for ' + (Math.min(3, k.next.from + k.next.names.length - 1) > k.next.from ? ORD3[k.next.from - 1] + ' and 3rd' : ORD3[k.next.from - 1]) + '.');
+    return '<details class="mc-ko"' + (ui.koClosed && ui.koClosed[h] ? '' : ' open') + ' data-host="' + hk + '"><summary>' + esc(cur.label) + ' · ' + cur.names.length + ' flipping</summary>' +
+      (placed ? '<ol class="mc-ko-placed" aria-label="Places so far">' + placed + '</ol>' : '') +
+      (k.done ? '' : '<ol class="mc-ko-list">' + rows + '</ol>') +
+      '<p class="mc-note" role="status">' + esc(status) + '</p>' +
+      '<div class="mc-buttons">' +
+        (k.done ? '' : '<button class="btn btn--primary btn--sm" type="button" data-act="ko-next" data-host="' + hk + '" data-key="ko-next:' + hk + '"' + (k.needsNext ? '' : ' disabled') + '>' + (cur.replay ? 'Flip again' : 'Next round') + '</button>') +
+        (k.rounds.length > 1 ? '<button class="btn btn--quiet btn--sm" type="button" data-act="ko-undo" data-host="' + hk + '" data-key="ko-undo:' + hk + '">Back a round</button>' : '') +
+      '</div></details>';
+  }
   // A host's list: its buttons (shuffle, display / hide) and, folded, the list itself.
   function listHtml(m, h, inNow) {
     const kind = listKind(h);
@@ -412,10 +440,10 @@ document.write('<link rel="icon" type="image/svg+xml" href="' + ForUntoUsAsset('
       const added = everyone.filter(n => !had.has(n.toLowerCase())).length, gone = L.names.filter(n => !now.has(n.toLowerCase())).length;
       note = LIST_NAME[kind] + ': ' + L.names.length + ' people' + (L.shown ? ', on the TV now' : '') + '.' +
         (added || gone ? ' <strong>' + [added ? added + ' joined' : '', gone ? gone + ' left' : ''].filter(Boolean).join(', ') + ' since this shuffle: reshuffle to include everyone.</strong>' : '');
-      const items = kind === 'pairs'
+      const items = kind === 'knockout' ? '' : kind === 'pairs'
         ? L.pairs.map(p => '<li>' + esc(p[0]) + (p[1] ? ' <span class="vs">vs</span> ' + esc(p[1]) : ' <span class="vs">sits this round out</span>') + '</li>').join('')
         : L.names.map(n => '<li>' + esc(n) + '</li>').join('');
-      body = '<details class="mc-list"><summary>See the list</summary><ol>' + items + '</ol></details>';
+      body = kind === 'knockout' ? knockoutHtml(h, L) : '<details class="mc-list"><summary>See the list</summary><ol>' + items + '</ol></details>';
     }
     return '<div class="mc-list-box"><p class="mc-note">' + note + '</p>' + btns + body + '</div>';
   }
@@ -1069,9 +1097,35 @@ document.write('<link rel="icon" type="image/svg+xml" href="' + ForUntoUsAsset('
       }
       case 'list-shuffle': {
         const h = el.dataset.host;
+        { const L0 = S.lineup(S.tree, h); if (L0 && L0.knockout && (L0.knockout.rounds.length > 1 || L0.knockout.current.marks.some(v => v !== null)) &&
+            !confirm('Reshuffle and start the rounds again from everyone? The marks so far are cleared.')) return; }
         await S.shuffleLineup(h, listKind(h));
         ui.focusNext = el.dataset.key;
         announce('The list for ' + (gameTitle(h) || h + '’s game') + ' is shuffled.' + (S.lineup(S.tree, h) && S.lineup(S.tree, h).shown ? ' The TV shows the new list.' : ''));
+        render();
+        return;
+      }
+      case 'flip': {
+        const h = el.dataset.host, v = el.dataset.v;
+        await S.markFlip(h, +el.dataset.r, +el.dataset.i, v === '1' ? true : v === '0' ? false : null);
+        ui.focusNext = el.dataset.key;
+        render();
+        return;
+      }
+      case 'ko-next': {
+        const h = el.dataset.host;
+        await S.nextRound(h);
+        const k = S.lineup(S.tree, h).knockout;
+        ui.focusNext = 'flip:' + h + ':' + k.current.index + ':0:y';
+        announce(k.current.label + ': ' + k.current.names.length + ' flipping, in a new order.');
+        render();
+        return;
+      }
+      case 'ko-undo': {
+        const h = el.dataset.host;
+        await S.undoRound(h);
+        ui.focusNext = 'ko-next:' + h;
+        announce('Back to ' + S.lineup(S.tree, h).knockout.current.label + '.');
         render();
         return;
       }
@@ -1295,6 +1349,7 @@ document.write('<link rel="icon" type="image/svg+xml" href="' + ForUntoUsAsset('
   document.addEventListener('toggle', e => {
     const d = e.target;
     if (d.id === 'mc-add') { if (ui.add) ui.add.open = d.open; return; }
+    if (d.matches && d.matches('details.mc-ko')) { ui.koClosed = ui.koClosed || {}; ui.koClosed[d.dataset.host] = !d.open; return; }
     if (!d.matches || !d.dataset || !d.dataset.n) return;
     if (d.matches('details.mc-clue')) {
       const n = rowKey(d), was = ui.openClues.has(n);
